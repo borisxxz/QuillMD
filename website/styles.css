@@ -330,7 +330,9 @@ a { color: inherit; text-decoration: none; }
 .theme-shot img.on { opacity: 1; }
 
 .theme-picker {
-  display: flex; flex-wrap: wrap; gap: 0;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(136px, auto));
+  gap: 0;
   margin-top: 24px;
   justify-content: center;
   border: 1px solid var(--rule);
@@ -340,19 +342,21 @@ a { color: inherit; text-decoration: none; }
 }
 .swatch {
   font-family: inherit;
-  display: inline-flex; align-items: center; gap: 10px;
-  padding: 10px 18px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  padding: 10px 16px;
   background: transparent;
   border: none;
   border-right: 1px solid var(--rule);
+  border-bottom: 1px solid var(--rule);
   border-radius: 0;
   font-size: 12px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.1em;
   color: var(--muted);
   cursor: pointer;
   transition: background .3s, color .3s;
 }
-.swatch:last-child { border-right: none; }
+.swatch:nth-child(4n) { border-right: none; }
+.swatch:nth-child(n+5) { border-bottom: none; }
 .swatch::before {
   content: "";
   width: 12px; height: 12px;
@@ -363,21 +367,21 @@ a { color: inherit; text-decoration: none; }
 .swatch.active { color: var(--bg); background: var(--fg); }
 .swatch.active::before { border-color: var(--bg); }
 
-/* 手机端：色票换成 3 列网格，换行不再破边框 */
+/* 手机端：色票换成 2 列网格（4×2），换行不再破边框 */
 @media (max-width: 640px) {
   .theme-picker {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(2, 1fr);
     width: 100%;
   }
   .swatch {
-    justify-content: center;
     padding: 12px 8px;
     border-right: 1px solid var(--rule);
     border-bottom: 1px solid var(--rule);
   }
-  .swatch:nth-child(3n) { border-right: none; }
-  .swatch:nth-child(n+4) { border-bottom: none; }
+  .swatch:nth-child(4n) { border-right: 1px solid var(--rule); }
+  .swatch:nth-child(2n) { border-right: none; }
+  .swatch:nth-child(n+5) { border-bottom: 1px solid var(--rule); }
+  .swatch:nth-child(n+7) { border-bottom: none; }
 }
 
 /* ───────────────────────────────────────────────────────────

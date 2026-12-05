@@ -63,11 +63,15 @@ $$\\int_{0}^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}$$
 ### Highlights, tables, review marks
 
 Wrap text in \`==\` to mark it: ==important== and ==worth a second look==. Select
-text and use the highlighter button for **yellow / red / blue**.
+text and open the **8-color highlighter** in the top Word toolbar (\`Aa\`) or the
+selection bar. You can also combine underline (\`Ctrl/Cmd+U\`), text color, font
+family, font size, and **Format Painter** without nested \`<span>\` clutter.
 
 | Feature | Try it |
 | --- | --- |
-| Tables | edit any cell |
+| Auto-fit tables | Single-click any cell to edit; hover left/top outer edges to middle-insert rows/cols |
+| Table styles | Toggle zebra striping, full grid / academic three-line / borderless, shading & merge |
+| Images | Click any image for 8-handle resize (\`Shift\` aspect lock), alignment, wrap & captions |
 | Task lists | - [ ] click me |
 
 Review marks annotate a draft while keeping the source readable:
@@ -77,13 +81,14 @@ Review marks annotate a draft while keeping the source readable:
 
 ## Everyday essentials
 
-- **Tabs** — many files in one window (\`Ctrl+Tab\` to cycle)
-- **Folder workspace** — file tree on the left; create / rename / delete in place
+- **Word formatting toolbar (\`Aa\`)** — works in both Rich and Source mode; includes per-paragraph alignment, first-line indent, line height / paragraph spacing (\`↕▾\`), \`[TOC]\`, page break, A4/Letter/B5 **Page View** with header/footer/watermark, **Ruler**, and **Footnotes** drawer
+- **Wide screen & Full width** — defaults to \`1280px\` with a 1-click **Full** toggle in the toolbar
+- **Tabs & Split view** — many files in one window (\`Ctrl+Tab\` to cycle)
+- **Folder workspace** — file tree on the left; create / rename / delete / drag to move in place
 - **Command palette** (\`Ctrl+P\`) — fuzzy-jump to any file or command
-- **Layout** — font size, line height, paragraph spacing, page width from the
-  status bar's *Layout* button
+- **PDF & HTML Export Studio** (\`Ctrl+Shift+E\`) — live paginated preview synced with headers, footers, watermark, table styles & highlights
 - **Find & replace** — \`Ctrl+F\` in the document
-- **Themes** — Warm Light/Dark plus three **Morandi** palettes
+- **8 high-contrast themes (4 light + 4 dark)** — Warm Amber, Pure Studio, Coastal Azure, Botanical Jade, Warm Espresso, Arctic Indigo, Midnight Violet, and Obsidian Emerald (\`Ctrl+Shift+T\`)
 
 ### Keyboard shortcuts
 
@@ -152,14 +157,17 @@ flowchart LR
 
 $$\\int_{0}^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}$$
 
-### 高亮、表格、审阅标记
+### 高亮、表格、图片与审阅标记
 
-用 \`==\` 包住文字即可高亮：这是==重点内容==，==值得再看一眼==。选中文字点高亮笔，
-还能选 **黄 / 红 / 蓝** 三种颜色。
+用 \`==\` 包住文字即可高亮：这是==重点内容==，==值得再看一眼==。点击顶栏 **\`Aa\`** 展开
+顶部 Word 格式化工具栏，可使用 **8 色荧光笔**、下划线（\`Ctrl/Cmd+U\`）、文字颜色、字体字号
+（自动合并为单层 \`<span style>\`）以及 **格式刷**（单击刷一次，双击锁定连续刷）。
 
 | 功能 | 试试看 |
 | --- | --- |
-| 表格 | 双击任意单元格编辑 |
+| 自适应表格 | 单击任意单元格即可编辑；悬停表格左侧/顶部外缘可出现 \`+\` 中间插行/插列 |
+| 表格样式 | 支持拖拽调宽高、底纹、斑马纹、全框线 / 学术三线表 / 无边框、合并拆分与 \`自适应\` |
+| 图片排版 | 单击图片出现 8 方向缩放手柄（\`Shift\` 切换比例锁定）、对齐/文字环绕与题注 |
 | 任务清单 | - [ ] 点我 |
 
 审阅标记能在草稿上批注，同时保持源码可读：
@@ -169,12 +177,14 @@ $$\\int_{0}^{\\infty} e^{-x^2}\\,dx = \\frac{\\sqrt{\\pi}}{2}$$
 
 ## 日常要点
 
-- **标签页** —— 多个文件在一个窗口里打开（\`Ctrl+Tab\` 循环切换）
-- **文件夹工作区** —— 左侧文件树，可原地新建 / 重命名 / 删除
+- **Word 级页面排版** —— 顶部工具栏支持按段对齐/缩进/行距段距（\`↕▾\`）、动态 \`[TOC]\` 目录、分页符、A4/Letter/B5 **页面视图**（含页眉/页脚/斜向水印）、可视化 **标尺** 与 **脚注** 抽屉
+- **宽屏与一键铺满** —— 默认正文宽度 \`1280px\`，工具栏点击 **\`铺满\`** 消除全屏左右留白
+- **标签页与分屏** —— 多个文件在同一窗口打开（\`Ctrl+Tab\` 循环切换）
+- **文件夹工作区** —— 左侧文件树，可原地新建 / 重命名 / 删除 / 拖拽移动
 - **命令面板**（\`Ctrl+P\`）—— 模糊跳转到任意文件或命令
-- **排版** —— 状态栏「排版」按钮可调字号、行间距、段落间距、页宽
-- **查找替换** —— 文档内 \`Ctrl+F\`
-- **多套主题** —— 暖光 / 暖夜，外加三套**莫兰迪**配色
+- **PDF / HTML 导出中心**（\`Ctrl+Shift+E\`）—— 真实分页预览，完整保留水印、页眉页脚、表格样式与荧光笔高亮
+- **查找替换** —— 文档内 \`Ctrl+F\`（支持正则、全字、选区内替换）
+- **8 套高对比度主题（4 浅 + 4 深）** —— 暖纸琥珀、极简纯白、晴空青蓝、林间抹茶、深夜暖炭、极夜靛蓝、午夜紫韵、黑曜翠绿（\`Ctrl+Shift+T\` 切换）
 
 ### 快捷键
 

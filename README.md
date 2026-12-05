@@ -82,11 +82,11 @@ QuillMD 两个都给你：一个**单窗口**装下整个文件夹的文件树�
 **8 套高对比度主题（4 浅 + 4 深）** —— 浅色：**暖纸琥珀**、**极简纯白**、**晴空青蓝**、**林间抹茶**；深色：**深夜暖炭**、**极夜靛蓝**、**午夜紫韵**、**黑曜翠绿**（自动迁移旧版莫兰迪主题 ID）——
 `Ctrl/Cmd+Shift+T` 或状态栏三色预览选择器切换。
 
-| 暖光 | 暖夜 | 莫兰迪·暮 |
-| :---: | :---: | :---: |
-| ![暖光](./docs/screenshots/hero_light.png) | ![暖夜](./docs/screenshots/theme_dark.png) | ![莫兰迪·暮](./docs/screenshots/theme_morandi_dusk.png) |
-| **莫兰迪·灰绿** | **莫兰迪·豆沙** | **莫兰迪·雾蓝** |
-| ![莫兰迪·灰绿](./docs/screenshots/theme_morandi_sage.png) | ![莫兰迪·豆沙](./docs/screenshots/theme_morandi_rose.png) | ![莫兰迪·雾蓝](./docs/screenshots/theme_morandi_mist.png) |
+| 暖纸琥珀（浅） | 极简纯白（浅） | 晴空青蓝（浅） | 林间抹茶（浅） |
+| :---: | :---: | :---: | :---: |
+| ![暖纸琥珀](./docs/screenshots/hero_light.png) | ![极简纯白](./docs/screenshots/theme_pure.png) | ![晴空青蓝](./docs/screenshots/theme_azure.png) | ![林间抹茶](./docs/screenshots/theme_matcha.png) |
+| **深夜暖炭（深）** | **极夜靛蓝（深）** | **午夜紫韵（深）** | **黑曜翠绿（深）** |
+| ![深夜暖炭](./docs/screenshots/theme_dark.png) | ![极夜靛蓝](./docs/screenshots/theme_nord.png) | ![午夜紫韵](./docs/screenshots/theme_violet.png) | ![黑曜翠绿](./docs/screenshots/theme_obsidian.png) |
 
 ## 快捷键
 

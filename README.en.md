@@ -73,14 +73,14 @@ Command palette — fuzzy-jump to any file or command:
 
 ## Themes
 
-Eight high-contrast themes (**4 light + 4 dark**) — Warm Amber, Pure Paper, Coastal Azure, Forest Matcha, Warm Charcoal, Nordic Indigo, Midnight Plum, and Obsidian Emerald (with automatic migration for legacy Morandi theme IDs) —
+Eight high-contrast themes (**4 light + 4 dark**) — Warm Amber, Pure Studio, Coastal Azure, Botanical Jade, Warm Espresso, Arctic Indigo, Midnight Violet, and Obsidian Emerald (with automatic migration for legacy Morandi theme IDs) —
 switchable with `Ctrl+Shift+T` or the status-bar picker.
 
-| Warm Light | Warm Dark | Morandi Dusk |
-| :---: | :---: | :---: |
-| ![Warm Light](./docs/screenshots/hero_light.png) | ![Warm Dark](./docs/screenshots/theme_dark.png) | ![Morandi Dusk](./docs/screenshots/theme_morandi_dusk.png) |
-| **Morandi Sage** | **Morandi Rose** | **Morandi Mist** |
-| ![Morandi Sage](./docs/screenshots/theme_morandi_sage.png) | ![Morandi Rose](./docs/screenshots/theme_morandi_rose.png) | ![Morandi Mist](./docs/screenshots/theme_morandi_mist.png) |
+| Warm Amber | Pure Studio | Coastal Azure | Botanical Jade |
+| :---: | :---: | :---: | :---: |
+| ![Warm Amber](./docs/screenshots/hero_light.png) | ![Pure Studio](./docs/screenshots/theme_pure.png) | ![Coastal Azure](./docs/screenshots/theme_azure.png) | ![Botanical Jade](./docs/screenshots/theme_matcha.png) |
+| **Warm Espresso** | **Arctic Indigo** | **Midnight Violet** | **Obsidian Emerald** |
+| ![Warm Espresso](./docs/screenshots/theme_dark.png) | ![Arctic Indigo](./docs/screenshots/theme_nord.png) | ![Midnight Violet](./docs/screenshots/theme_violet.png) | ![Obsidian Emerald](./docs/screenshots/theme_obsidian.png) |
 
 ## Keyboard shortcuts
 
