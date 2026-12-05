@@ -7,6 +7,17 @@ on:
   push:
     tags:
       - 'v*'
+  workflow_dispatch:
+    inputs:
+      sync_tag:
+        description: 'Existing release tag (e.g. v0.0.2) to mirror to CNB and publish without rebuilding'
+        required: true
+        type: string
+      force_sync:
+        description: 'Re-upload all assets to CNB even if names already exist'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -16,6 +27,7 @@ jobs:
   # the historical race where concurrent electron-builder runs created two
   # same-named draft releases.
   init-release:
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -279,6 +291,10 @@ jobs:
   # so it can be inspected or retried instead of exposing a partial release.
   publish-release:
     needs: [release, sync-cnb]
+    if: >-
+      always() &&
+      needs.sync-cnb.result == 'success' &&
+      (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.sync_tag != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -287,10 +303,19 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
+          INPUT_SYNC_TAG: ${{ inputs.sync_tag }}
         run: |
-          TAG=${GITHUB_REF#refs/tags/}
+          if [ -n "$INPUT_SYNC_TAG" ]; then
+            if ! [[ "$INPUT_SYNC_TAG" =~ ^v[0-9A-Za-z._-]+$ ]]; then
+              echo "::error::Invalid sync_tag format"
+              exit 1
+            fi
+            TAG="$INPUT_SYNC_TAG"
+          else
+            TAG=${GITHUB_REF#refs/tags/}
+          fi
           TARGET_REPO="${RELEASE_REPO:-$GITHUB_REPOSITORY}"
-          gh release edit "$TAG" --draft=false --repo "$TARGET_REPO"
+          gh release edit "$TAG" --draft=false --latest --repo "$TARGET_REPO"
           echo "Published $TAG on $TARGET_REPO"
 
   # GitHub is the build source. CNB is a source and release mirror for users
@@ -298,6 +323,9 @@ jobs:
   # secret (repo-release:rw) to enable this job.
   sync-cnb:
     needs: release
+    if: >-
+      always() &&
+      (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.sync_tag != ''))
     runs-on: ubuntu-latest
     # GitHub's Releases API only returns draft releases to tokens with push
     # (`contents: write`) scope; read-only tokens cannot see the draft being mirrored.
@@ -317,4 +345,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CNB_TOKEN: ${{ secrets.CNB_TOKEN }}
           CNB_REPO: boris007/QuillMD
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.sync_tag || github.ref_name }}
+          CNB_FORCE_SYNC: ${{ github.event_name == 'workflow_dispatch' && inputs.force_sync && '1' || '0' }}
         run: node scripts/ci/sync-cnb-release.mjs

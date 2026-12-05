@@ -164,7 +164,7 @@ async function main() {
       throw new Error(`CNB size mismatch for ${asset.name}: ${got.size} != ${asset.size}`)
     }
   }
-  if (createdAsDraft || final.draft) {
+  if (createdAsDraft || final.draft || final.is_draft) {
     await json(`${CNB_API}/${CNB_REPO}/-/releases/${releaseId}`, {
       method: 'PATCH',
       headers: { ...cnbHeaders, 'Content-Type': 'application/json' },
