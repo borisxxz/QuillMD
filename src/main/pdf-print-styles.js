@@ -133,18 +133,38 @@ const BASE_PDF_CSS = `
   .pdf-toc ol ol { padding-left: 1.35em; }
   .pdf-toc li { margin: 0.45em 0; break-inside: avoid; }
   .pdf-toc a { color: inherit; text-decoration: none; border-bottom: 1px dotted #c8c1b7; }
+  .doc mark.hm-hl-yellow { background: #fef08a; }
+  .doc mark.hm-hl-blue { background: #bfdbfe; }
+  .doc mark.hm-hl-red { background: #fecaca; }
   .doc mark.hm-hl-green { background: #bbf7d0; }
   .doc mark.hm-hl-pink { background: #fbcfe8; }
   .doc mark.hm-hl-purple { background: #e9d5ff; }
   .doc mark.hm-hl-orange { background: #fed7aa; }
   .doc mark.hm-hl-gray { background: #e2e8f0; }
   .doc u.hm-html-span { text-decoration: underline; text-underline-offset: 2px; }
+  .doc tr:has(> th) { break-inside: avoid; page-break-inside: avoid; }
+  .doc table[data-qm-striped="1"] > tbody > tr:nth-child(odd):not(:first-child):not(:has(> th)) > td:not([data-qm-bg="1"]),
+  .doc table[data-qm-striped="1"] > thead + tbody > tr:nth-child(even) > td:not([data-qm-bg="1"]) { background: #f2efe9; }
+  .doc table[data-qm-borders="all"] { border: 1.5px solid #c9c3b8; }
+  .doc table[data-qm-borders="all"] th, .doc table[data-qm-borders="all"] td { border: 1px solid #c9c3b8; }
+  .doc table[data-qm-borders="three-line"] { border: none; border-top: 2px solid #16130e; border-bottom: 2px solid #16130e; border-collapse: collapse; }
+  .doc table[data-qm-borders="three-line"] th, .doc table[data-qm-borders="three-line"] td { border: none; background: transparent; }
+  .doc table[data-qm-borders="three-line"] tr:first-child > th { border-top: 2px solid #16130e; border-bottom: 1.2px solid #16130e; font-weight: 700; }
+  .doc table[data-qm-borders="three-line"] tbody > tr:last-child > td { border-bottom: 2px solid #16130e; }
+  .doc table[data-qm-borders="none"], .doc table[data-qm-borders="none"] th, .doc table[data-qm-borders="none"] td { border: none; }
   .doc .qm-page-break { height: 0; margin: 0; border: 0; break-after: page; page-break-after: always; }
   .doc .qm-toc-card { margin: 1em 0; padding: 0.7em 1em; border-left: 3px solid #c85d1f; background: #faf8f5; break-inside: avoid; }
   .doc .qm-toc-list { list-style: none; margin: 0.4em 0 0; padding: 0; }
   .doc .qm-toc-item a { color: inherit; text-decoration: none; }
   .doc .qm-img-caption { margin-top: 0.35em; font-size: 0.85em; color: #6b6458; text-align: center; }
   .doc .qm-fn-ref { font-size: 0.75em; vertical-align: super; color: #c85d1f; }
+  .qm-pdf-watermark {
+    position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%) rotate(-32deg);
+    font-family: 'Helvetica Neue', Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+    font-size: 54pt; font-weight: 700; letter-spacing: 0.14em; color: #16130e; opacity: 0.06;
+    white-space: nowrap; pointer-events: none; user-select: none; z-index: 0;
+  }
+  .doc, .pdf-toc { position: relative; z-index: 1; }
 `
 
 export function buildPdfPrintStyles(page) {

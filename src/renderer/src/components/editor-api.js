@@ -47,6 +47,7 @@ import {
   toggleUnderlineInView
 } from './editor-word-format.js'
 import { applyBlockStyleInView } from './editor-block-layout.js'
+import { runTableActionInView } from './editor-table-studio.js'
 
 export function createEditorApi({
   viewRef,
@@ -671,6 +672,7 @@ export function createEditorApi({
     runHistory: (dir) => runHistoryInView(viewRef.current, dir, markUserEdit),
     toggleListOrQuote: (kind) => toggleListOrQuoteInView(viewRef.current, kind, markUserEdit),
     insertTableGrid: (rows, cols) => insertTableGridInView(viewRef.current, crepe.editor.ctx, rows, cols, markUserEdit),
+    runTableAction: (action) => runTableActionInView(viewRef.current, action, markUserEdit),
     insertPageBreak: () => insertPageBreakInView(viewRef.current, markUserEdit),
     insertToc: () => insertTocInView(viewRef.current, markUserEdit),
     insertHr: () => insertHrInView(viewRef.current, markUserEdit),

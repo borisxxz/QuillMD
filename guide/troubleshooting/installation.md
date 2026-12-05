@@ -5,7 +5,7 @@ description: 处理 QuillMD 在 Windows、macOS 和 Android 上的常见安装�
 
 # 安装问题
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## Windows 显示未知发布者
 

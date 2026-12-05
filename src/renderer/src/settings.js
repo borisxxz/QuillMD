@@ -8,16 +8,18 @@ import { resolveThemeId } from './themes.js'
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
 // Page-width slider bounds (px). 'full' (a preset, not a slider value) fills the
-// pane instead.
+// pane instead. Default 1280px keeps wide/fullscreen displays well utilized
+// instead of leaving huge empty margins on each side.
 export const PAGE_WIDTH_MIN = 600
-export const PAGE_WIDTH_MAX = 1400
-export const DEFAULT_PAGE_WIDTH = 800
+export const PAGE_WIDTH_MAX = 2000
+export const DEFAULT_PAGE_WIDTH = 1280
+const CURRENT_LAYOUT_WIDTH_VERSION = 2
 
 // Quick presets shown as chips above the slider. 'full' = fill the editor pane.
 export const PAGE_WIDTH_PRESETS = [
-  { id: 'narrow', width: 700 },
-  { id: 'medium', width: 800 },
-  { id: 'wide', width: 1000 },
+  { id: 'narrow', width: 860 },
+  { id: 'medium', width: 1280 },
+  { id: 'wide', width: 1560 },
   { id: 'full', width: 'full' }
 ]
 
@@ -270,7 +272,9 @@ export const DEFAULT_SETTINGS = {
   firstLineIndentEm: 0,
   showRuler: false,
   pageHeaderText: '',
-  pageFooterText: ''
+  pageFooterText: '',
+  watermarkText: '',
+  layoutWidthVersion: CURRENT_LAYOUT_WIDTH_VERSION
 }
 
 function normalizeWidth(w) {
@@ -305,11 +309,13 @@ function normalizeInRange(v, min, max, def) {
 export function loadSettings() {
   try {
     const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+    const legacyDefaultWidth = Number(raw.layoutWidthVersion || 0) < CURRENT_LAYOUT_WIDTH_VERSION && raw.pageWidth === 800
     return {
       themeMode: raw.themeMode === 'system' ? 'system' : 'manual',
       systemLightTheme: normalizeThemeId(raw.systemLightTheme, 'light'),
       systemDarkTheme: normalizeThemeId(raw.systemDarkTheme, 'dark'),
-      pageWidth: normalizeWidth(raw.pageWidth ?? DEFAULT_PAGE_WIDTH),
+      pageWidth: legacyDefaultWidth ? DEFAULT_PAGE_WIDTH : normalizeWidth(raw.pageWidth ?? DEFAULT_PAGE_WIDTH),
+      layoutWidthVersion: CURRENT_LAYOUT_WIDTH_VERSION,
       fontSize: normalizeFontSize(raw.fontSize ?? DEFAULT_FONT_SIZE),
       sourceFontOffset: normalizeSourceFontOffset(raw.sourceFontOffset),
       lineHeight: normalizeInRange(raw.lineHeight, LINE_HEIGHT_MIN, LINE_HEIGHT_MAX, DEFAULT_LINE_HEIGHT),
@@ -366,6 +372,7 @@ export function loadSettings() {
       showRuler: raw.showRuler === true,
       pageHeaderText: typeof raw.pageHeaderText === 'string' ? raw.pageHeaderText.slice(0, 200) : '',
       pageFooterText: typeof raw.pageFooterText === 'string' ? raw.pageFooterText.slice(0, 200) : '',
+      watermarkText: typeof raw.watermarkText === 'string' ? raw.watermarkText.slice(0, 80) : '',
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
         : 'standard'
@@ -483,4 +490,12 @@ export function applyWordLayoutSettings(settings) {
   root.style.setProperty('--qm-first-line-indent', `${indent}em`)
   if (indent > 0) document.body.setAttribute('data-qm-indent', '1')
   else document.body.removeAttribute('data-qm-indent')
+  const wm = typeof settings?.watermarkText === 'string' ? settings.watermarkText.trim() : ''
+  if (wm) {
+    document.body.setAttribute('data-qm-watermark', wm)
+    root.style.setProperty('--qm-watermark-text', JSON.stringify(wm))
+  } else {
+    document.body.removeAttribute('data-qm-watermark')
+    root.style.removeProperty('--qm-watermark-text')
+  }
 }

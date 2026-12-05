@@ -123,6 +123,16 @@ export default function PdfSettings({ options, setOptions, rangeError, t, pageEs
             <ExportSwitch checked={options.includePageNumbers} onChange={(value) => set('includePageNumbers', value)} label={t('pdf.includePageNumbers')} t={t} />
           </div>
         )}
+        <label className="hm-pdf-field">
+          <span>{t('pdf.watermark')}</span>
+          <input
+            type="text"
+            maxLength={80}
+            value={options.watermarkText || ''}
+            placeholder={t('pdf.watermarkPlaceholder')}
+            onChange={(event) => set('watermarkText', event.target.value)}
+          />
+        </label>
       </section>
 
       <section>

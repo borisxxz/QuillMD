@@ -5,7 +5,7 @@ description: 使用 QuillMD 标签页管理多个文件，并左右分屏编辑�
 
 # 标签页与分屏
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## 使用标签页
 

@@ -5,7 +5,7 @@ description: 下载、安装并第一次打开 QuillMD。
 
 # 快速开始
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 从下载到创建第一篇文档，通常只需要几分钟。由于当前桌面安装包尚未购买代码签名，Windows 和 macOS 第一次打开时会显示系统安全提示；Linux 用户应确认 `.deb` 来自 QuillMD 官方 GitHub Release。请按照对应教程操作。
 
@@ -13,10 +13,10 @@ description: 下载、安装并第一次打开 QuillMD。
 
 | 平台 | 安装文件 | 安装教程 |
 | --- | --- | --- |
-| Windows 10/11 x64 | `QuillMD-Setup-0.0.1.exe` | [Windows 安装](/getting-started/install-windows) |
-| Apple 芯片 Mac | `QuillMD-0.0.1-arm64.dmg` | [macOS 安装](/getting-started/install-macos) |
-| Intel Mac | `QuillMD-0.0.1-x64.dmg` | [macOS 安装](/getting-started/install-macos) |
-| Linux（Ubuntu/Debian） | `quillmd_0.0.1_amd64.deb` | [Linux 安装](/getting-started/install-linux) |
+| Windows 10/11 x64 | `QuillMD-Setup-0.0.3.exe` | [Windows 安装](/getting-started/install-windows) |
+| Apple 芯片 Mac | `QuillMD-0.0.3-arm64.dmg` | [macOS 安装](/getting-started/install-macos) |
+| Intel Mac | `QuillMD-0.0.3-x64.dmg` | [macOS 安装](/getting-started/install-macos) |
+| Linux（Ubuntu/Debian） | `quillmd_0.0.3_amd64.deb` | [Linux 安装](/getting-started/install-linux) |
 | Android | `QuillMD-x.x.x.apk` | [Android 安装](/getting-started/install-android) |
 
 如果不确定 Mac 使用哪种芯片，请先阅读[下载正确的版本](/getting-started/download)。iPhone 和 iPad 当前需要通过 Xcode 安装开发版本，不提供面向普通用户的公开安装包。

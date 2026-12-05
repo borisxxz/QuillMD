@@ -2952,9 +2952,9 @@ body.hm-col-resizing * {
   top: 0;
   left: 0;
   right: 0;
-  max-width: var(--editor-max-width, 800px);
+  max-width: var(--editor-max-width, 1280px);
   margin: 0 auto;
-  padding: 24px 60px;
+  padding: 24px clamp(20px, 2.6vw, 40px);
   pointer-events: none;
   animation: hmSkelFade 0.15s var(--ease-out) both;
 }
@@ -2980,17 +2980,20 @@ body.hm-col-resizing * {
   50% { opacity: 0.9; }
 }
 .editor-host {
-  max-width: var(--editor-max-width, 800px);
+  max-width: var(--editor-max-width, 1280px);
   margin: 0 auto;
   /* 20vh bottom = "scroll past end" affordance (last line can scroll up a bit
-     for comfortable writing, Typora/IDE-style). Was 60vh — too much blank. */
-  padding: 16px 60px 20vh;
+     for comfortable writing, Typora/IDE-style). Compact fluid horizontal gutters
+     keep wide and fullscreen displays well balanced instead of feeling empty. */
+  padding: 16px clamp(20px, 2.6vw, 40px) 20vh;
 }
 /* Full-width preset: fill the pane (the CSS var can't express "no max-width"
    while the source editor centers via calc(), so a body class handles it). */
 body.hm-full-width .editor-host,
 body.hm-full-width .editor-skeleton {
   max-width: none;
+  padding-left: clamp(20px, 2.4vw, 40px);
+  padding-right: clamp(20px, 2.4vw, 40px);
 }
 .milkdown { background: transparent !important; }
 .milkdown .ProseMirror { padding: 0; }
@@ -3844,7 +3847,7 @@ body.dark .hm-hl-swatch.hm-hl-blue { background: #4a78b8; }
      control in Settings lets it grow up to +8px or shrink to -4px. */
   font-size: calc(var(--editor-font-size, 16px) + var(--source-font-offset, 0px));
   line-height: 1.75;
-  padding: 40px max(60px, calc((100% - var(--editor-max-width, 800px)) / 2)) 60vh;
+  padding: 28px max(24px, calc((100% - var(--editor-max-width, 1280px)) / 2)) 40vh;
   user-select: text;
   /* Visible caret (matches the rich editor's .ProseMirror caret-color) so the
      blinking cursor is easy to spot after switching to source mode — the

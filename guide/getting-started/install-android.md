@@ -5,7 +5,7 @@ description: 在 Android 手机或平板上安装 QuillMD APK。
 
 # Android 安装
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 Android 版与桌面版共享编辑器，但文件选择、保存和分享遵循 Android 系统规则。
 

@@ -5,11 +5,11 @@ description: 了解 QuillMD 的活动栏、侧边栏、标签页、编辑区和�
 
 # 认识界面
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 QuillMD 将文件管理、多个标签和编辑器放在同一个窗口中。熟悉五个固定区域后，大多数操作都不需要离开当前界面。
 
-![QuillMD 主界面总览](/images/v0.0.1/interface-overview.png)
+![QuillMD 主界面总览](/images/v0.0.3/interface-overview.png)
 <span class="image-caption">左侧依次是活动栏和侧边栏，上方是标签栏，中间是编辑区，底部是状态栏。</span>
 
 ## 活动栏

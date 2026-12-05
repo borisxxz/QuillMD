@@ -11,6 +11,8 @@ const COMMENT_RE = /^\s*<!--\s*quillmd-table:\s*(\{[\s\S]*?\})\s*-->\s*$/
 const SAFE_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/
 const SAFE_WIDTH_RE = /^(?:[1-9]\d{1,3}px|(?:[1-9]\d?|100)%)$/
 
+export const TABLE_BORDER_STYLES = ['default', 'all', 'three-line', 'none']
+
 export const TABLE_CELL_COLORS = [
   { id: 'none', labelZh: '无底纹', labelEn: 'None', value: '' },
   { id: 'slate', labelZh: '浅灰', labelEn: 'Slate', value: 'rgba(148, 163, 184, 0.22)' },
@@ -72,6 +74,13 @@ export function sanitizeTableMeta(raw) {
       merges.push({ r, c, rs, cs })
     }
     if (merges.length) out.merges = merges
+  }
+  if (raw.striped === true) {
+    out.striped = true
+  }
+  if (typeof raw.borders === 'string') {
+    const b = raw.borders.trim().toLowerCase()
+    if (TABLE_BORDER_STYLES.includes(b) && b !== 'default') out.borders = b
   }
 
   return Object.keys(out).length ? out : null

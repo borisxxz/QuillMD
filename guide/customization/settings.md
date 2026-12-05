@@ -5,11 +5,11 @@ description: 了解 QuillMD 编辑器样式、外观、校对、语言、图床�
 
 # 设置说明
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 点击活动栏左下角齿轮打开设置。设置以临时标签呈现，离开后不会像普通文档一样在下次启动时恢复。
 
-![QuillMD 设置页](/images/v0.0.1/settings.png)
+![QuillMD 设置页](/images/v0.0.3/settings.png)
 <span class="image-caption">编辑行为与视觉外观分开归类，减少查找和调试时的上下移动。</span>
 
 ## 外观

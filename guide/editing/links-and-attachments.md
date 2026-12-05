@@ -5,7 +5,7 @@ description: 打开网络或本地文件链接，并把 PDF、DOCX、ZIP 等附�
 
 # 链接与附件
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## 打开链接
 

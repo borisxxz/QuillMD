@@ -1,7 +1,7 @@
 # Windows 安装 / 更新 / 发布 SOP
 
 适用：QuillMD Windows 安装器、应用内更新、便携包和 CNB 发布。  
-最近验证：2026-11-08，QuillMD `0.0.1`（自 `0.0.3` 排查沉淀并归零重置），Windows 11 `10.0.26300.x`。
+最近验证：2026-12-05，QuillMD `0.0.3`（Windows 11 `10.0.26300.x`，GitHub Releases + CNB 双向镜像全链路已验证）。
 
 > 原则：先确认“文件本身是否正确”，再确认“运行环境是否拦截”，最后才改安装包。
 > 不要用“删除 TEMP / 重装系统 / 关闭安全软件”作为第一反应。
@@ -21,8 +21,8 @@
 在 Windows PowerShell：
 
 ```powershell
-Get-FileHash .\QuillMD-Setup-0.0.1.exe -Algorithm SHA256
-Get-FileHash .\QuillMD-Setup-0.0.1.exe -Algorithm SHA512
+Get-FileHash .\QuillMD-Setup-0.0.3.exe -Algorithm SHA256
+Get-FileHash .\QuillMD-Setup-0.0.3.exe -Algorithm SHA512
 ```
 
 CNB/GitHub Release 的 `latest.yml` 里同时有 `sha512` 和 `size`。确认：
@@ -32,7 +32,7 @@ CNB/GitHub Release 的 `latest.yml` 里同时有 `sha512` 和 `size`。确认：
 - 7-Zip 能完整测试：
 
 ```powershell
-7z t .\QuillMD-Setup-0.0.1.exe
+7z t .\QuillMD-Setup-0.0.3.exe
 ```
 
 安装器内 `$PLUGINSDIR\System.dll` 应为 **NSIS 3.13 版本**，SHA-256：

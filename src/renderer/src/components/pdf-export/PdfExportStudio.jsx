@@ -18,11 +18,13 @@ export default function PdfExportStudio({ request, saving, saveError, onCancel, 
         : {}
     const hasHeader = Boolean(s.pageHeaderText && s.pageHeaderText.trim())
     const hasFooter = Boolean(s.pageFooterText && s.pageFooterText.trim())
+    const hasWatermark = Boolean(s.watermarkText && s.watermarkText.trim())
     return {
       ...base,
       ...paperPatch,
       ...(hasHeader ? { headerEnabled: true, headerText: s.pageHeaderText.trim() } : {}),
       ...(hasFooter ? { footerEnabled: true, footerText: s.pageFooterText.trim() } : {}),
+      ...(hasWatermark ? { watermarkText: s.watermarkText.trim() } : {}),
       // Seed from the user's last-chosen density so "pick once, persists" holds.
       densityPreset: s.lastPdfDensityPreset || 'standard'
     }

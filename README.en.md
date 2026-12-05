@@ -19,7 +19,7 @@ renderer for iOS and Android, and the whole interface speaks both **English and 
 
 ## Features
 
-> Current release: **v0.0.2**. See the [CHANGELOG](./CHANGELOG.md).
+> Current release: **v0.0.3**. See the [CHANGELOG](./CHANGELOG.md).
 
 **Editing — everything Typora has**
 
@@ -41,7 +41,10 @@ renderer for iOS and Android, and the whole interface speaks both **English and 
 
 - **Tabs** — many files in one window (`Ctrl/Cmd+Tab` to cycle); a `+` in the top bar for a new doc; right-click a tab to copy its path / name, reveal it in Finder/Explorer, or close others
 - **Split view** — two documents side by side, both editable (right-click a tab → "Open in Split", or the split button in the top bar; close with the ✕ on the right pane)
-- **Adjustable editor width** — status-bar presets (Narrow/Medium/Wide/Full) + a fine-tune slider
+- **Word-grade formatting toolbar (`Aa`)** — works in both rich and source mode: format painter, underline (`<u>`, `Mod-U`), 8-color highlighter, merged single-layer `<span style>`, per-paragraph alignment / first-line indent / line height / space before & after, 8×8 table grid, page break, live `[TOC]` card, 1-click **Full width** toggle, A4/Letter/B5 Page View with inline header/footer/watermark synced to PDF export, cm/mm ruler, and footnote manager drawer
+- **Image layout & 8-handle resize** — drag handles with `Shift` aspect-ratio lock, exact pixel inputs, left/center/right alignment & text wrap, border/radius/shadow, captions (`<figure>`), and 1-click reset to pure Markdown
+- **Auto-fit tables & middle insert** — tables default to content auto-fit width/height; insert or delete rows/columns at any middle boundary via outer-edge hover `+` handles, floating table toolbar (`+Row↑/+Row↓/+Col←/+Col→`), or right-click submenu; drag col width / row height, cell shading, zebra striping, border presets (default / all / three-line academic / none), merge/split, `Auto-fit` reset, and full PDF/HTML export parity
+- **Adjustable editor width** — wide `1280px` default (presets `860 / 1280 / 1560 / Full`, slider up to `2000px`) plus a 1-click `Full` toggle in the formatting toolbar
 - **Document and code fonts** — choose separately from installed system fonts, with search and live preview
 - **Composable Custom CSS** — enable, reorder, rename, and remove named CSS snippets; the expanded settings preview covers common Markdown elements, and desktop can inspect real document selectors
 - **Custom themes** — drop a `.css` into the themes folder; **Typora themes work directly**; optional system appearance following lets you choose separate light and dark themes
@@ -70,7 +73,7 @@ Command palette — fuzzy-jump to any file or command:
 
 ## Themes
 
-Six polished themes — warm light/dark plus four muted **Morandi** palettes —
+Eight high-contrast themes (**4 light + 4 dark**) — Warm Amber, Pure Paper, Coastal Azure, Forest Matcha, Warm Charcoal, Nordic Indigo, Midnight Plum, and Obsidian Emerald (with automatic migration for legacy Morandi theme IDs) —
 switchable with `Ctrl+Shift+T` or the status-bar picker.
 
 | Warm Light | Warm Dark | Morandi Dusk |

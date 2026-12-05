@@ -168,7 +168,7 @@ try {
   const boldResult = await evaluate(`(() => {
     const editor = [...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)
     return {
-      applied: [...editor.querySelectorAll('strong')].some((node) => node.textContent === ${JSON.stringify(selectionPoint.selectedText)}),
+      applied: [...editor.querySelectorAll('strong')].some((node) => node.textContent.trim() === ${JSON.stringify(selectionPoint.selectedText)}.trim()),
       selection: window.getSelection()?.toString() || '',
       strong: [...editor.querySelectorAll('strong')].map((node) => node.textContent),
       firstHtml: editor?.firstElementChild?.outerHTML || ''

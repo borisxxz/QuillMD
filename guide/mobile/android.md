@@ -5,7 +5,7 @@ description: 在 Android 版 QuillMD 中打开、编辑、保存和导出 Markdo
 
 # Android
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 先按照 [Android 安装](/getting-started/install-android)完成 APK 安装。
 

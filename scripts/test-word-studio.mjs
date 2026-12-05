@@ -112,7 +112,9 @@ const tMeta = {
   rows: [44, 36, 52],
   width: '100%',
   cells: { '1,1': { bg: '#fef3c7' }, '2,0': { bg: 'expression(evil)' } },
-  merges: [{ r: 1, c: 0, rs: 1, cs: 2 }]
+  merges: [{ r: 1, c: 0, rs: 1, cs: 2 }],
+  striped: true,
+  borders: 'three-line'
 }
 const tComment = serializeTableMetaComment(tMeta)
 assert.ok(tComment.startsWith('<!-- quillmd-table: '))
@@ -122,6 +124,9 @@ assert.deepEqual(tParsed.cols, [140, 220, 160])
 assert.deepEqual(tParsed.rows, [44, 36, 52])
 assert.deepEqual(tParsed.cells, { '1,1': { bg: '#fef3c7' } }, 'filters unsafe CSS values')
 assert.deepEqual(tParsed.merges, [{ r: 1, c: 0, rs: 1, cs: 2 }])
+assert.equal(tParsed.striped, true)
+assert.equal(tParsed.borders, 'three-line')
+assert.equal(parseTableMetaComment(serializeTableMetaComment({ borders: 'invalid', striped: false })), null)
 assert.equal(serializeTableMetaComment({}), null)
 
 const afterRowIns = remapTableMetaOnRowInsert(tParsed, 1)
@@ -148,10 +153,13 @@ assert.deepEqual(findMergeAt(mergedRight.merges, 1, 1), { r: 1, c: 0, rs: 1, cs:
 assert.equal(splitTableMerge(mergedRight, 1, 1), null)
 
 // 4. Block layout, page break, TOC
-const bsComment = serializeBlockStyleComment({ align: 'center', indent: 2 })
-assert.deepEqual(parseBlockStyleComment(bsComment), { align: 'center', indent: 2 })
-assert.equal(blockStyleToInlineCss({ align: 'justify', indent: 2 }), 'text-align:justify;text-indent:2em')
-assert.equal(serializeBlockStyleComment({ align: 'left', indent: 0 }), null)
+const bsComment = serializeBlockStyleComment({ align: 'center', indent: 2, lineHeight: 2, spaceBefore: 18, spaceAfter: 12 })
+assert.deepEqual(parseBlockStyleComment(bsComment), { align: 'center', indent: 2, lineHeight: 2, spaceBefore: 18, spaceAfter: 12 })
+assert.equal(
+  blockStyleToInlineCss({ align: 'justify', indent: 2, lineHeight: 1.75, spaceBefore: 12, spaceAfter: 24 }),
+  'text-align:justify;text-indent:2em;line-height:1.75;margin-top:12px;margin-bottom:24px'
+)
+assert.equal(serializeBlockStyleComment({ align: 'left', indent: 0, spaceBefore: 0, spaceAfter: 0 }), null)
 assert.equal(isPageBreakHtml(PAGE_BREAK_HTML), true)
 assert.equal(isTocComment(TOC_COMMENT_HTML), true)
 assert.equal(isTocParagraphText('[TOC]'), true)

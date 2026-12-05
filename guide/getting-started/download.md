@@ -5,17 +5,17 @@ description: 根据平台（Windows、macOS、Linux、Android）选择 QuillMD �
 
 # 下载正确的版本
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 打开 本地独立版本 或 自有发布渠道。Release 页面中还会出现校验文件、源码压缩包和更新描述文件，普通用户只需要下载下表中的安装文件。
 
 | 你的设备 | 下载文件 | 不要选错 |
 | --- | --- | --- |
-| Windows 10/11，64 位 | `QuillMD-Setup-0.0.1.exe` | 不要下载 `.blockmap` |
-| Apple M1/M2/M3/M4 等芯片 | `QuillMD-0.0.1-arm64.dmg` | 文件名必须包含 `arm64` |
-| Intel 芯片 Mac | `QuillMD-0.0.1-x64.dmg` | 文件名包含 `x64` |
-| Linux（Ubuntu/Debian，64 位） | `quillmd_0.0.1_amd64.deb` | 其他发行版见 Linux 安装页 |
-| Linux（Arch / Manjaro，64 位） | `quillmd-0.0.1-x86_64.pkg.tar.xz` | 见 Linux 安装页 |
+| Windows 10/11，64 位 | `QuillMD-Setup-0.0.3.exe` | 不要下载 `.blockmap` |
+| Apple M1/M2/M3/M4 等芯片 | `QuillMD-0.0.3-arm64.dmg` | 文件名必须包含 `arm64` |
+| Intel 芯片 Mac | `QuillMD-0.0.3-x64.dmg` | 文件名包含 `x64` |
+| Linux（Ubuntu/Debian，64 位） | `quillmd_0.0.3_amd64.deb` | 其他发行版见 Linux 安装页 |
+| Linux（Arch / Manjaro，64 位） | `quillmd-0.0.3-x86_64.pkg.tar.xz` | 见 Linux 安装页 |
 | Android 手机或平板 | `QuillMD-x.x.x.apk` | 不要下载桌面安装包 |
 
 请始终以 GitHub Releases 或 CNB Releases 中最新正式版本为准。不要把 Windows 或 macOS 安装包下载到手机上。

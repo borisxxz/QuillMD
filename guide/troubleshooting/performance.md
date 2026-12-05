@@ -5,7 +5,7 @@ description: 了解 QuillMD 大文档快速打开策略，以及图片、代码�
 
 # 大文档与性能
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## 为什么默认显示源码
 

@@ -170,13 +170,18 @@ export function createBlockLayoutPlugin(getT) {
             const tm = pendingTableMeta
             const hasCols = Boolean(tm.cols?.some((w) => w != null))
             const tableW = tm.width || (hasCols ? `${tm.cols.reduce((a, w) => a + (w || 120), 0)}px` : '')
-            const tAttrs = { 'data-qm-sized': '1' }
+            const tAttrs = {}
+            if (hasCols || tableW) tAttrs['data-qm-sized'] = '1'
             if (tableW) {
               tAttrs['data-qm-table-w'] = tableW
               tAttrs.style = `--qm-table-w:${tableW}`
             }
             if (hasCols) tAttrs['data-qm-fixed'] = '1'
-            decos.push(Decoration.node(offset, offset + child.nodeSize, tAttrs))
+            if (tm.striped) tAttrs['data-qm-striped'] = '1'
+            if (tm.borders) tAttrs['data-qm-borders'] = tm.borders
+            if (Object.keys(tAttrs).length) {
+              decos.push(Decoration.node(offset, offset + child.nodeSize, tAttrs))
+            }
 
             const merges = tm.merges || []
             const rowCount = child.childCount
@@ -372,14 +377,15 @@ export function renderPageBreakNodeView(value, view, getPos, { getT, onEdit, can
  * Inspect top-level paragraph/heading block style comment at current selection.
  */
 export function getActiveBlockStyle(view) {
-  if (!view) return { align: 'left', indent: 0, lineHeight: null }
+  const empty = { align: 'left', indent: 0, lineHeight: null, spaceBefore: 0, spaceAfter: 0 }
+  if (!view) return empty
   const { state } = view
   const { $from } = state.selection
-  if ($from.depth < 1) return { align: 'left', indent: 0, lineHeight: null }
+  if ($from.depth < 1) return empty
   const blockIdx = $from.index(0)
   const block = state.doc.child(blockIdx)
   if (!block || (block.type.name !== 'paragraph' && block.type.name !== 'heading')) {
-    return { align: 'left', indent: 0, lineHeight: null }
+    return empty
   }
   if (blockIdx > 0) {
     const prev = state.doc.child(blockIdx - 1)
@@ -393,11 +399,13 @@ export function getActiveBlockStyle(view) {
       return {
         align: parsed?.align || 'left',
         indent: parsed?.indent || 0,
-        lineHeight: parsed?.lineHeight || null
+        lineHeight: parsed?.lineHeight || null,
+        spaceBefore: parsed?.spaceBefore || 0,
+        spaceAfter: parsed?.spaceAfter || 0
       }
     }
   }
-  return { align: 'left', indent: 0, lineHeight: null }
+  return empty
 }
 
 /**

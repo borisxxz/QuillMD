@@ -5,7 +5,7 @@ description: 排查 QuillMD 文档找不到、未保存、工作区刷新和移�
 
 # 文件与保存
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## 工作区会复制文件吗
 

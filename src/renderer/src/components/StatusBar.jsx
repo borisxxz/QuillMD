@@ -11,15 +11,26 @@ import { isTabDirty } from '../lib/tab-state.js'
 import { syncSummary } from '../lib/sync-status.js'
 
 function stats(md) {
-  const text = (md || '')
+  const raw = String(md || '')
+  // Strip hidden QuillMD metadata comments and inline HTML tags so Word layout
+  // annotations never inflate user-facing word or character counts.
+  const cleaned = raw
+    .replace(/<!--\s*quillmd-[a-z-]+(?::[\s\S]*?)?\s*-->/gi, '')
+    .replace(/<div\s+class="qm-page-break"[^>]*><\/div>/gi, '')
+  const plainForWords = cleaned
     .replace(/```[\s\S]*?```/g, ' ')
     .replace(/`[^`]*`/g, ' ')
-    .replace(/[#>*_~\-\[\]()!]/g, ' ')
-  const words = (text.match(/[\p{L}\p{N}]+/gu) || []).length
-  const chars = (md || '').length
-  const charsNoSpace = (md || '').replace(/\s/g, '').length
-  const readMin = Math.max(1, Math.round(words / 220))
-  return { words, chars, charsNoSpace, readMin }
+    .replace(/<[^>]+>/g, ' ')
+    .replace(/[#>*_~\-\[\]()!|]/g, ' ')
+  const cjk = (plainForWords.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu) || []).length
+  const nonCjk = plainForWords.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/gu, ' ')
+  const latin = (nonCjk.match(/[\p{L}\p{N}]+(?:['’-][\p{L}\p{N}]+)*/gu) || []).length
+  const words = cjk + latin
+  const visibleText = cleaned.replace(/<[^>]+>/g, '')
+  const chars = visibleText.length
+  const charsNoSpace = visibleText.replace(/\s/g, '').length
+  const readMin = Math.max(1, Math.round(cjk / 380 + latin / 220))
+  return { words, cjk, latin, chars, charsNoSpace, readMin }
 }
 
 // Small popover that closes on outside click.
@@ -29,11 +40,14 @@ function stats(md) {
 // Document stats: one status-bar button showing the character count → popover
 // with the full breakdown (words, characters, characters w/o spaces, read time).
 function StatsControl({ stats }) {
-  const { t } = useI18n()
+  const { t, lang } = useI18n()
   const { open, setOpen, ref } = usePopover()
   const n = (x) => x.toLocaleString()
   const rows = [
     [t('status.statWords'), n(stats.words)],
+    ...(stats.cjk > 0 && stats.latin > 0
+      ? [[lang === 'zh' ? '中文字 / 英文词' : 'CJK / Latin', `${n(stats.cjk)} / ${n(stats.latin)}`]]
+      : []),
     [t('status.statChars'), n(stats.chars)],
     [t('status.statCharsNoSpace'), n(stats.charsNoSpace)],
     [t('status.statRead'), t('status.readValue', { n: stats.readMin })]

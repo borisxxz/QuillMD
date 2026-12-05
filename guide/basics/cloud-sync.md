@@ -5,7 +5,7 @@ description: 在桌面端为指定文件夹连接 WebDAV 或 S3 兼容存储，�
 
 # 云同步文件夹
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 云同步只会处理你明确选择的文件夹。添加到左侧[工作区](/basics/workspace)不会自动上传；只有在“设置 > 云同步”中开启并连接云端后，QuillMD 才会准备同步计划。
 

@@ -4561,6 +4561,7 @@ export default function Editor({
           runHistory: api.runHistory,
           toggleListOrQuote: api.toggleListOrQuote,
           insertTableGrid: api.insertTableGrid,
+          runTableAction: api.runTableAction,
           insertPageBreak: api.insertPageBreak,
           insertToc: api.insertToc,
           insertHr: api.insertHr,
@@ -5014,6 +5015,100 @@ export default function Editor({
                         <span className="block-menu-name">{t(labelKey)}</span>
                       </button>
                     ))}
+                  </div>
+                </div>
+                <div className="block-menu-divider" />
+              </>
+            )}
+            {ctxMenu.tableContext && (
+              <>
+                <div className="block-menu-submenu-parent">
+                  <button className="block-menu-item block-menu-submenu-trigger" data-context-submenu-trigger="table" aria-haspopup="menu">
+                    <span className="block-menu-short">⊞</span>
+                    <span className="block-menu-name">{t('settings.language') === '语言' ? '表格行列与样式' : 'Table Actions'}</span>
+                    <span className="block-menu-arrow" aria-hidden="true">›</span>
+                  </button>
+                  <div className="block-menu-submenu" data-context-submenu="table" role="menu">
+                    {(() => {
+                      const zh = t('settings.language') === '语言'
+                      const tc = ctxMenu.tableContext
+                      const run = (act) => {
+                        apiRef.current?.runTableAction?.(act)
+                        setCtxMenu(null)
+                      }
+                      return (
+                        <>
+                          <button className="block-menu-item" disabled={!tc.canInsertRowAbove} onMouseDown={(e) => e.preventDefault()} onClick={() => run('addRowAbove')}>
+                            <span className="block-menu-short">↑+</span>
+                            <span className="block-menu-name">{zh ? '在上方插入行' : 'Insert row above'}</span>
+                          </button>
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('addRowBelow')}>
+                            <span className="block-menu-short">↓+</span>
+                            <span className="block-menu-name">{zh ? '在下方插入行' : 'Insert row below'}</span>
+                          </button>
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('addColLeft')}>
+                            <span className="block-menu-short">←+</span>
+                            <span className="block-menu-name">{zh ? '在左侧插入列' : 'Insert column left'}</span>
+                          </button>
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('addColRight')}>
+                            <span className="block-menu-short">→+</span>
+                            <span className="block-menu-name">{zh ? '在右侧插入列' : 'Insert column right'}</span>
+                          </button>
+                          <div className="block-menu-divider" />
+                          <button className="block-menu-item" disabled={!tc.canDeleteRow} onMouseDown={(e) => e.preventDefault()} onClick={() => run('deleteRow')}>
+                            <span className="block-menu-short">×</span>
+                            <span className="block-menu-name">{zh ? '删除当前行' : 'Delete row'}</span>
+                          </button>
+                          <button className="block-menu-item" disabled={!tc.canDeleteCol} onMouseDown={(e) => e.preventDefault()} onClick={() => run('deleteCol')}>
+                            <span className="block-menu-short">×</span>
+                            <span className="block-menu-name">{zh ? '删除当前列' : 'Delete column'}</span>
+                          </button>
+                          <div className="block-menu-divider" />
+                          <button className="block-menu-item" disabled={!tc.canMergeRight} onMouseDown={(e) => e.preventDefault()} onClick={() => run('mergeRight')}>
+                            <span className="block-menu-short">⊞→</span>
+                            <span className="block-menu-name">{zh ? '向右合并单元格' : 'Merge right'}</span>
+                          </button>
+                          <button className="block-menu-item" disabled={!tc.canMergeDown} onMouseDown={(e) => e.preventDefault()} onClick={() => run('mergeDown')}>
+                            <span className="block-menu-short">⊞↓</span>
+                            <span className="block-menu-name">{zh ? '向下合并单元格' : 'Merge down'}</span>
+                          </button>
+                          {tc.isMerged && (
+                            <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('splitCell')}>
+                              <span className="block-menu-short">⊟</span>
+                              <span className="block-menu-name">{zh ? '拆分合并单元格' : 'Split cell'}</span>
+                            </button>
+                          )}
+                          <div className="block-menu-divider" />
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('toggleStriped')}>
+                            <span className="block-menu-short">▤</span>
+                            <span className="block-menu-name">{zh ? (tc.striped ? '关闭斑马纹' : '开启斑马纹') : (tc.striped ? 'Disable zebra stripes' : 'Enable zebra stripes')}</span>
+                          </button>
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('cycleBorders')}>
+                            <span className="block-menu-short">▦</span>
+                            <span className="block-menu-name">{zh ? '切换边框样式' : 'Cycle border style'}</span>
+                          </button>
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('autoFit')}>
+                            <span className="block-menu-short">⇔</span>
+                            <span className="block-menu-name">{zh ? '自适应列宽与行高' : 'Auto-fit widths & heights'}</span>
+                          </button>
+                          <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('distributeCols')}>
+                            <span className="block-menu-short">⟺</span>
+                            <span className="block-menu-name">{zh ? '平均分布列宽 (100%)' : 'Distribute columns evenly'}</span>
+                          </button>
+                          {tc.hasMeta && (
+                            <button className="block-menu-item" onMouseDown={(e) => e.preventDefault()} onClick={() => run('reset')}>
+                              <span className="block-menu-short">↺</span>
+                              <span className="block-menu-name">{zh ? '重置为纯 GFM 表格' : 'Reset to pure GFM'}</span>
+                            </button>
+                          )}
+                          <div className="block-menu-divider" />
+                          <button className="block-menu-item" style={{ color: 'var(--danger)' }} onMouseDown={(e) => e.preventDefault()} onClick={() => run('deleteTable')}>
+                            <span className="block-menu-short">🗑</span>
+                            <span className="block-menu-name">{zh ? '删除整个表格' : 'Delete table'}</span>
+                          </button>
+                        </>
+                      )
+                    })()}
                   </div>
                 </div>
                 <div className="block-menu-divider" />

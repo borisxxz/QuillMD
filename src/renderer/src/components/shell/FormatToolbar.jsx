@@ -41,6 +41,16 @@ const BLOCK_OPTIONS = [
 ]
 
 const PAGE_SIZES = ['A4', 'Letter', 'B5']
+const LINE_HEIGHT_PRESETS = [
+  { value: null, zh: '默认', en: 'Auto' },
+  { value: 1.15, zh: '1.15', en: '1.15' },
+  { value: 1.35, zh: '1.35', en: '1.35' },
+  { value: 1.5, zh: '1.5', en: '1.5' },
+  { value: 1.75, zh: '1.75', en: '1.75' },
+  { value: 2, zh: '2.0', en: '2.0' },
+  { value: 2.5, zh: '2.5', en: '2.5' }
+]
+const PARA_SPACE_PRESETS = [0, 6, 12, 18, 24]
 
 function wrapSourceTextarea(ta, before, after = '', placeholder = '') {
   if (!ta || ta.readOnly) return false
@@ -111,6 +121,9 @@ export default function FormatToolbar({
     fontFamily: '',
     align: 'left',
     indent: 0,
+    lineHeight: null,
+    spaceBefore: 0,
+    spaceAfter: 0,
     canUndo: false,
     canRedo: false
   })
@@ -121,6 +134,15 @@ export default function FormatToolbar({
   const [brushMode, setBrushMode] = useState(null) // null | 'once' | 'locked'
   const brushRef = useRef(null)
   const menuRef = useRef(null)
+  const lastNonFullWidthRef = useRef(
+    typeof settings?.pageWidth === 'number' ? settings.pageWidth : 1280
+  )
+
+  useEffect(() => {
+    if (typeof settings?.pageWidth === 'number' && Number.isFinite(settings.pageWidth)) {
+      lastNonFullWidthRef.current = settings.pageWidth
+    }
+  }, [settings?.pageWidth])
 
   const refreshState = () => {
     if (!visible || sourceMode || plainText) return
@@ -315,6 +337,32 @@ export default function FormatToolbar({
     }
     getApi?.()?.applyBlockStyle?.({ indent: fmt.indent > 0 ? 0 : 2 })
     setTimeout(refreshState, 0)
+  }
+
+  const doParagraphSpacing = (patch) => {
+    if (readOnly) return
+    if (sourceMode) {
+      const clean = {}
+      if (patch.lineHeight != null) clean.lineHeight = patch.lineHeight
+      if (patch.spaceBefore > 0) clean.spaceBefore = patch.spaceBefore
+      if (patch.spaceAfter > 0) clean.spaceAfter = patch.spaceAfter
+      if (Object.keys(clean).length) {
+        wrapSourceTextarea(getSourceTextarea?.(), `\n<!-- quillmd-style: ${JSON.stringify(clean)} -->\n\n`, '')
+      }
+      setOpenMenu(null)
+      return
+    }
+    getApi?.()?.applyBlockStyle?.(patch)
+    setTimeout(refreshState, 0)
+  }
+
+  const toggleFullWidth = () => {
+    const isFull = settings.pageWidth === 'full' && !settings.pageView
+    if (isFull) {
+      onUpdateSettings?.({ pageWidth: lastNonFullWidthRef.current || 1280 })
+    } else {
+      onUpdateSettings?.({ pageView: false, pageWidth: 'full' })
+    }
   }
 
   const doListOrQuote = (kind) => {
@@ -528,6 +576,16 @@ export default function FormatToolbar({
           onClick={doIndentToggle}>
           <svg viewBox="0 0 16 16"><path d="M6 3.5h8M2 6.8h12M2 10.1h12M2 13.4h10M2 2.5l2.2 1.6L2 5.7"/></svg>
         </button>
+        <button
+          type="button"
+          className={`qm-fbtn qm-fbtn-label qm-fmt-menu-trigger${fmt.lineHeight || fmt.spaceBefore || fmt.spaceAfter ? ' is-active' : ''}`}
+          disabled={readOnly}
+          onMouseDown={keepFocus}
+          title={zh ? '段落行距与段前/段后间距' : 'Line height & paragraph spacing'}
+          onClick={(e) => toggleMenu('spacing', e)}
+        >
+          <span>↕▾</span>
+        </button>
 
         <span className="qm-fsep" />
 
@@ -577,7 +635,16 @@ export default function FormatToolbar({
 
         <span className="qm-fsep" />
 
-        {/* Page View / Ruler / Footnotes Manager */}
+        {/* Full-Width / Page View / Ruler / Footnotes Manager */}
+        <button
+          type="button"
+          className={`qm-fbtn qm-fbtn-label${settings.pageWidth === 'full' && !settings.pageView ? ' is-active' : ''}`}
+          onMouseDown={keepFocus}
+          title={zh ? '一键切换正文铺满窗口宽度（消除宽屏左右留白）' : 'Toggle full-width editor canvas'}
+          onClick={toggleFullWidth}
+        >
+          <span>{zh ? '铺满' : 'Full'}</span>
+        </button>
         <button
           type="button"
           className={`qm-fbtn qm-fbtn-label${settings.pageView ? ' is-active' : ''}`}
@@ -678,6 +745,65 @@ export default function FormatToolbar({
               />
             ))}
           </div>
+        </div>
+      )}
+
+      {openMenu?.kind === 'spacing' && (
+        <div ref={menuRef} className="qm-fmt-pop qm-spacing-pop" style={{ left: openMenu.left, top: openMenu.top }}>
+          <div className="qm-spacing-section">
+            <div className="qm-fmt-pop-title">{zh ? '当前段落行距' : 'Line Height'}</div>
+            <div className="qm-spacing-chips">
+              {LINE_HEIGHT_PRESETS.map((opt) => {
+                const active = opt.value == null ? !fmt.lineHeight : Number(fmt.lineHeight) === opt.value
+                return (
+                  <button
+                    key={String(opt.value)}
+                    type="button"
+                    className={`qm-spacing-chip${active ? ' is-active' : ''}`}
+                    onMouseDown={keepFocus}
+                    onClick={() => doParagraphSpacing({ lineHeight: opt.value })}
+                  >{zh ? opt.zh : opt.en}</button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="qm-spacing-section">
+            <div className="qm-fmt-pop-title">{zh ? '段前间距 (px)' : 'Space Before (px)'}</div>
+            <div className="qm-spacing-chips">
+              {PARA_SPACE_PRESETS.map((px) => (
+                <button
+                  key={`b-${px}`}
+                  type="button"
+                  className={`qm-spacing-chip${(fmt.spaceBefore || 0) === px ? ' is-active' : ''}`}
+                  onMouseDown={keepFocus}
+                  onClick={() => doParagraphSpacing({ spaceBefore: px || null })}
+                >{px === 0 ? (zh ? '默认' : '0') : `${px}`}</button>
+              ))}
+            </div>
+          </div>
+          <div className="qm-spacing-section">
+            <div className="qm-fmt-pop-title">{zh ? '段后间距 (px)' : 'Space After (px)'}</div>
+            <div className="qm-spacing-chips">
+              {PARA_SPACE_PRESETS.map((px) => (
+                <button
+                  key={`a-${px}`}
+                  type="button"
+                  className={`qm-spacing-chip${(fmt.spaceAfter || 0) === px ? ' is-active' : ''}`}
+                  onMouseDown={keepFocus}
+                  onClick={() => doParagraphSpacing({ spaceAfter: px || null })}
+                >{px === 0 ? (zh ? '默认' : '0') : `${px}`}</button>
+              ))}
+            </div>
+          </div>
+          <button
+            type="button"
+            className="qm-spacing-reset"
+            onMouseDown={keepFocus}
+            onClick={() => {
+              doParagraphSpacing({ lineHeight: null, spaceBefore: null, spaceAfter: null })
+              setOpenMenu(null)
+            }}
+          >{zh ? '重置段落间距' : 'Reset Spacing'}</button>
         </div>
       )}
 

@@ -18,6 +18,7 @@ import {
 } from '@milkdown/prose/tables'
 import { TextSelection } from '@milkdown/prose/state'
 import {
+  TABLE_BORDER_STYLES,
   TABLE_CELL_COLORS,
   expandTableMerge,
   findMergeAt,
@@ -261,6 +262,190 @@ function setColumnAlignment(view, ctx, align, onEdit) {
   }
 }
 
+function selectCellInTable(view, tablePos, rowIdx, colIdx) {
+  const info = getTableInfoAtDoc(view.state.doc, tablePos)
+  if (!info || info.rowCount === 0 || info.colCount === 0) return false
+  const rr = Math.max(0, Math.min(rowIdx, info.rowCount - 1))
+  let rPos = tablePos + 1
+  for (let r = 0; r < rr; r++) rPos += info.tableNode.child(r).nodeSize
+  const rowNode = info.tableNode.child(rr)
+  const cc = Math.max(0, Math.min(colIdx, rowNode.childCount - 1))
+  let cPos = rPos + 1
+  for (let c = 0; c < cc; c++) cPos += rowNode.child(c).nodeSize
+  const target = Math.min(cPos + 2, view.state.doc.content.size)
+  view.dispatch(view.state.tr.setSelection(TextSelection.near(view.state.doc.resolve(target))))
+  return true
+}
+
+function clearLegacyColwidths(view, tablePos, onEdit) {
+  const table = view.state.doc.nodeAt(tablePos)
+  if (!table || table.type.name !== 'table') return
+  const tr = view.state.tr
+  let changed = false
+  let rPos = tablePos + 1
+  for (let r = 0; r < table.childCount; r++) {
+    const row = table.child(r)
+    let cPos = rPos + 1
+    for (let c = 0; c < row.childCount; c++) {
+      const cell = row.child(c)
+      if (cell.attrs?.colwidth) {
+        tr.setNodeMarkup(cPos, undefined, { ...cell.attrs, colwidth: null })
+        changed = true
+      }
+      cPos += cell.nodeSize
+    }
+    rPos += row.nodeSize
+  }
+  if (changed) {
+    onEdit?.()
+    view.dispatch(tr)
+  }
+}
+
+function nextBorderStyle(cur) {
+  const norm = cur && TABLE_BORDER_STYLES.includes(cur) ? cur : 'default'
+  const idx = TABLE_BORDER_STYLES.indexOf(norm)
+  const next = TABLE_BORDER_STYLES[(idx + 1) % TABLE_BORDER_STYLES.length]
+  return next === 'default' ? undefined : next
+}
+
+function borderStyleLabel(style, zh) {
+  if (style === 'all') return zh ? '全框线' : 'Grid'
+  if (style === 'three-line') return zh ? '三线表' : '3-Line'
+  if (style === 'none') return zh ? '无边框' : 'No border'
+  return zh ? '默认框线' : 'Default'
+}
+
+export function getTableMenuContext(view) {
+  if (!view) return null
+  const ctx = findActiveTableContext(view)
+  if (!ctx) return null
+  const activeMerge = findMergeAt(ctx.meta?.merges, ctx.rowIndex, ctx.colIndex)
+  const hasCustomSize = Boolean(
+    ctx.meta?.width ||
+    ctx.meta?.cols?.some((w) => w != null) ||
+    ctx.meta?.rows?.some((h) => h != null)
+  )
+  return {
+    rowIndex: ctx.rowIndex,
+    colIndex: ctx.colIndex,
+    rowCount: ctx.rowCount,
+    colCount: ctx.colCount,
+    canInsertRowAbove: ctx.rowIndex > 0,
+    canDeleteRow: ctx.rowCount > 1 && ctx.rowIndex > 0,
+    canDeleteCol: ctx.colCount > 1,
+    canMergeRight: (activeMerge ? activeMerge.c + activeMerge.cs : ctx.colIndex + 1) < ctx.colCount,
+    canMergeDown: ctx.rowIndex > 0 && (activeMerge ? activeMerge.r + activeMerge.rs : ctx.rowIndex + 1) < ctx.rowCount,
+    isMerged: Boolean(activeMerge),
+    striped: Boolean(ctx.meta?.striped),
+    borders: ctx.meta?.borders || 'default',
+    hasCustomSize,
+    hasMeta: Boolean(ctx.meta)
+  }
+}
+
+export function runTableActionInView(view, action, onEdit) {
+  if (!view) return false
+  const ctx = findActiveTableContext(view)
+  if (!ctx) return false
+  const mutate = (cmd, remapFn) => {
+    const prevMeta = ctx.meta
+    const hadMeta = ctx.metaPos != null
+    view.focus()
+    onEdit?.()
+    const ok = cmd(view.state, (tr) => view.dispatch(tr), view)
+    if (!ok) return false
+    if (hadMeta && remapFn) {
+      const updated = findActiveTableContext(view)
+      writeTableMeta(view, updated?.tablePos ?? ctx.tablePos, remapFn(prevMeta, ctx), onEdit)
+    }
+    return true
+  }
+  switch (action) {
+    case 'addRowAbove':
+      if (ctx.rowIndex === 0) return false
+      return mutate(addRowBefore, (m, c) => remapTableMetaOnRowInsert(m, c.rowIndex))
+    case 'addRowBelow':
+      return mutate(addRowAfter, (m, c) => remapTableMetaOnRowInsert(m, c.rowIndex + 1))
+    case 'deleteRow':
+      if (ctx.rowCount <= 1 || ctx.rowIndex === 0) return false
+      return mutate(deleteRow, (m, c) => remapTableMetaOnRowDelete(m, c.rowIndex))
+    case 'addColLeft':
+      return mutate(addColumnBefore, (m, c) => remapTableMetaOnColInsert(m, c.colIndex))
+    case 'addColRight':
+      return mutate(addColumnAfter, (m, c) => remapTableMetaOnColInsert(m, c.colIndex + 1))
+    case 'deleteCol':
+      if (ctx.colCount <= 1) return false
+      return mutate(deleteColumn, (m, c) => remapTableMetaOnColDelete(m, c.colIndex))
+    case 'alignLeft':
+      setColumnAlignment(view, ctx, 'left', onEdit)
+      return true
+    case 'alignCenter':
+      setColumnAlignment(view, ctx, 'center', onEdit)
+      return true
+    case 'alignRight':
+      setColumnAlignment(view, ctx, 'right', onEdit)
+      return true
+    case 'mergeRight': {
+      const next = expandTableMerge(ctx.meta, { r: ctx.rowIndex, c: ctx.colIndex, direction: 'right', rowCount: ctx.rowCount, colCount: ctx.colCount })
+      return writeTableMeta(view, ctx.tablePos, next, onEdit)
+    }
+    case 'mergeDown': {
+      const next = expandTableMerge(ctx.meta, { r: ctx.rowIndex, c: ctx.colIndex, direction: 'down', rowCount: ctx.rowCount, colCount: ctx.colCount })
+      return writeTableMeta(view, ctx.tablePos, next, onEdit)
+    }
+    case 'splitCell': {
+      const next = splitTableMerge(ctx.meta, ctx.rowIndex, ctx.colIndex)
+      return writeTableMeta(view, ctx.tablePos, next, onEdit)
+    }
+    case 'toggleStriped': {
+      const base = { ...(ctx.meta || {}) }
+      if (base.striped) delete base.striped
+      else base.striped = true
+      return writeTableMeta(view, ctx.tablePos, base, onEdit)
+    }
+    case 'cycleBorders': {
+      const base = { ...(ctx.meta || {}) }
+      const nb = nextBorderStyle(base.borders)
+      if (nb) base.borders = nb
+      else delete base.borders
+      return writeTableMeta(view, ctx.tablePos, base, onEdit)
+    }
+    case 'autoFit': {
+      clearLegacyColwidths(view, ctx.tablePos, onEdit)
+      const latest = findActiveTableContext(view) || ctx
+      const base = { ...(latest.meta || {}) }
+      delete base.cols
+      delete base.rows
+      delete base.width
+      writeTableMeta(view, latest.tablePos, base, onEdit)
+      return true
+    }
+    case 'distributeCols': {
+      const dom = view.nodeDOM(ctx.tablePos)
+      const tableEl = findRealTableElement(dom)
+      const containerW = Math.max(240, Math.round((tableEl?.parentElement?.clientWidth || view.dom.clientWidth) - 8))
+      const perCol = Math.max(60, Math.round(containerW / Math.max(1, ctx.colCount)))
+      const cols = Array.from({ length: ctx.colCount }, () => perCol)
+      return writeTableMeta(view, ctx.tablePos, { ...(ctx.meta || {}), cols, width: '100%' }, onEdit)
+    }
+    case 'reset':
+      clearLegacyColwidths(view, ctx.tablePos, onEdit)
+      return writeTableMeta(view, (findActiveTableContext(view) || ctx).tablePos, null, onEdit)
+    case 'deleteTable': {
+      if (ctx.metaPos != null) writeTableMeta(view, ctx.tablePos, null, onEdit)
+      const nextCtx = findActiveTableContext(view)
+      if (nextCtx) {
+        onEdit?.()
+        return deleteTable(view.state, (tr) => view.dispatch(tr), view)
+      }
+      return false
+    }
+    default:
+      return false
+  }
+}
+
 export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanups }) {
   const toolbar = document.createElement('div')
   toolbar.className = 'qm-table-toolbar qm-editor-ui'
@@ -281,13 +466,33 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
   sizeBadge.className = 'qm-table-size-badge qm-editor-ui'
   sizeBadge.hidden = true
 
-  document.body.append(toolbar, addRowStrip, addColStrip, sizeBadge)
+  // Interactive boundary `+` button + insertion preview line for 1-click middle insert
+  // between ANY two rows (left outer edge) or ANY two columns (top outer edge, incl. before col 0).
+  const midInsertLine = document.createElement('div')
+  midInsertLine.className = 'qm-table-mid-line qm-editor-ui'
+  midInsertLine.hidden = true
+
+  const midInsertBtn = document.createElement('button')
+  midInsertBtn.type = 'button'
+  midInsertBtn.className = 'qm-table-mid-btn qm-editor-ui'
+  midInsertBtn.hidden = true
+  midInsertBtn.textContent = '+'
+
+  document.body.append(toolbar, addRowStrip, addColStrip, sizeBadge, midInsertLine, midInsertBtn)
 
   let activeTableEl = null
   let activeTablePos = null
   let colorPopover = null
   let hoveredEdge = null // { type: 'col' | 'row' | 'table', tableEl, index }
+  let hoveredMid = null // { type: 'row' | 'col', tableEl, index, rowCount, colCount }
+  let hoveringMidBtn = false
   let dragging = false
+
+  const hideMidInsert = () => {
+    midInsertBtn.hidden = true
+    midInsertLine.hidden = true
+    hoveredMid = null
+  }
 
   const closeColorPopover = () => {
     colorPopover?.remove()
@@ -296,6 +501,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
 
   const hideOverlays = () => {
     closeColorPopover()
+    hideMidInsert()
     toolbar.hidden = true
     addRowStrip.hidden = true
     addColStrip.hidden = true
@@ -357,6 +563,41 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
     }
   })
 
+  midInsertBtn.addEventListener('pointerenter', () => { hoveringMidBtn = true })
+  midInsertBtn.addEventListener('pointerleave', () => { hoveringMidBtn = false; hideMidInsert() })
+  midInsertBtn.addEventListener('mousedown', (e) => { e.preventDefault(); e.stopPropagation() })
+  midInsertBtn.addEventListener('click', (e) => {
+    e.preventDefault()
+    e.stopPropagation()
+    const target = hoveredMid
+    if (!target) return
+    const view = getView?.()
+    if (!view || (canEdit && !canEdit())) return
+    const tablePos = findTablePosByDom(view, target.tableEl)
+    if (tablePos == null) return
+    const info = getTableInfoAtDoc(view.state.doc, tablePos)
+    if (!info) return
+    hideMidInsert()
+    if (target.type === 'row') {
+      if (target.index <= 0) return
+      if (target.index < info.rowCount) {
+        selectCellInTable(view, tablePos, target.index, 0)
+        runTableMutation(addRowBefore, (m) => remapTableMetaOnRowInsert(m, target.index))
+      } else {
+        selectCellInTable(view, tablePos, info.rowCount - 1, 0)
+        runTableMutation(addRowAfter, (m) => remapTableMetaOnRowInsert(m, info.rowCount))
+      }
+    } else if (target.type === 'col') {
+      if (target.index < info.colCount) {
+        selectCellInTable(view, tablePos, 0, target.index)
+        runTableMutation(addColumnBefore, (m) => remapTableMetaOnColInsert(m, target.index))
+      } else {
+        selectCellInTable(view, tablePos, 0, info.colCount - 1)
+        runTableMutation(addColumnAfter, (m) => remapTableMetaOnColInsert(m, info.colCount))
+      }
+    }
+  })
+
   const buildToolbarButtons = (view, ctx) => {
     const zh = isZhLocale(getT)
     toolbar.innerHTML = ''
@@ -380,32 +621,33 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
       toolbar.appendChild(s)
     }
 
-    // Row actions
-    mk('↑+', zh ? '在上方插入行' : 'Insert row above', () => {
-      // Avoid inserting before header row when cursor is on header row
-      if (ctx.rowIndex === 0) {
-        runTableMutation(addRowAfter, (m, c) => remapTableMetaOnRowInsert(m, c.rowIndex + 1))
-      } else {
-        runTableMutation(addRowBefore, (m, c) => remapTableMetaOnRowInsert(m, c.rowIndex))
-      }
+    // Row actions (clear labels for middle insert & delete)
+    mk(zh ? '+上行' : '+Row↑', zh ? '在当前行上方插入一行（中间插行）' : 'Insert row above', () => {
+      runTableActionInView(view, 'addRowAbove', onEdit)
+      scheduleRefresh()
     }, { disabled: ctx.rowIndex === 0 })
-    mk('↓+', zh ? '在下方插入行' : 'Insert row below', () => {
-      runTableMutation(addRowAfter, (m, c) => remapTableMetaOnRowInsert(m, c.rowIndex + 1))
+    mk(zh ? '+下行' : '+Row↓', zh ? '在当前行下方插入一行（中间插行）' : 'Insert row below', () => {
+      runTableActionInView(view, 'addRowBelow', onEdit)
+      scheduleRefresh()
     })
-    mk('行×', zh ? '删除当前行' : 'Delete row', () => {
-      runTableMutation(deleteRow, (m, c) => remapTableMetaOnRowDelete(m, c.rowIndex))
+    mk(zh ? '删行' : 'Row×', zh ? '删除当前行' : 'Delete row', () => {
+      runTableActionInView(view, 'deleteRow', onEdit)
+      scheduleRefresh()
     }, { danger: true, disabled: ctx.rowCount <= 1 || ctx.rowIndex === 0 })
     sp()
 
-    // Column actions
-    mk('←+', zh ? '在左侧插入列' : 'Insert column left', () => {
-      runTableMutation(addColumnBefore, (m, c) => remapTableMetaOnColInsert(m, c.colIndex))
+    // Column actions (clear labels for left/right middle insert & delete)
+    mk(zh ? '+左列' : '+Col←', zh ? '在当前列左侧插入一列（中间插列）' : 'Insert column left', () => {
+      runTableActionInView(view, 'addColLeft', onEdit)
+      scheduleRefresh()
     })
-    mk('→+', zh ? '在右侧插入列' : 'Insert column right', () => {
-      runTableMutation(addColumnAfter, (m, c) => remapTableMetaOnColInsert(m, c.colIndex + 1))
+    mk(zh ? '+右列' : '+Col→', zh ? '在当前列右侧插入一列（中间插列）' : 'Insert column right', () => {
+      runTableActionInView(view, 'addColRight', onEdit)
+      scheduleRefresh()
     })
-    mk('列×', zh ? '删除当前列' : 'Delete column', () => {
-      runTableMutation(deleteColumn, (m, c) => remapTableMetaOnColDelete(m, c.colIndex))
+    mk(zh ? '删列' : 'Col×', zh ? '删除当前列' : 'Delete column', () => {
+      runTableActionInView(view, 'deleteCol', onEdit)
+      scheduleRefresh()
     }, { danger: true, disabled: ctx.colCount <= 1 })
     sp()
 
@@ -417,7 +659,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
     mk('⫸', zh ? '列右对齐' : 'Align right', () => setColumnAlignment(view, ctx, 'right', onEdit), { active: curAlign === 'right' })
     sp()
 
-    // Cell shading color
+    // Cell shading color + Zebra stripe + Border style
     const curBg = ctx.meta?.cells?.[`${ctx.rowIndex},${ctx.colIndex}`]?.bg || ''
     mk(
       `<span class="qm-tb-swatch" style="background:${curBg || 'transparent'}"></span>`,
@@ -466,68 +708,67 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
       },
       { active: Boolean(curBg) }
     )
+    mk(zh ? '斑马' : 'Zebra', zh ? '切换隔行斑马纹底色' : 'Toggle zebra row striping', () => {
+      runTableActionInView(view, 'toggleStriped', onEdit)
+      scheduleRefresh()
+    }, { active: Boolean(ctx.meta?.striped) })
+    const curBorder = ctx.meta?.borders || 'default'
+    mk(
+      curBorder === 'default' ? (zh ? '框线' : 'Border') : borderStyleLabel(curBorder, zh),
+      zh ? `表格边框样式：${borderStyleLabel(curBorder, true)}（点击切换：默认 / 全框线 / 三线表 / 无边框）` : `Border style: ${borderStyleLabel(curBorder, false)} (click to cycle)`,
+      () => {
+        runTableActionInView(view, 'cycleBorders', onEdit)
+        scheduleRefresh()
+      },
+      { active: curBorder !== 'default' }
+    )
+    sp()
 
     // Visual merge / split (persisted in metadata comment; underlying GFM grid stays valid)
     const activeMerge = findMergeAt(ctx.meta?.merges, ctx.rowIndex, ctx.colIndex)
     mk('⊞→', zh ? '向右合并单元格' : 'Merge right', () => {
-      const next = expandTableMerge(ctx.meta, {
-        r: ctx.rowIndex,
-        c: ctx.colIndex,
-        direction: 'right',
-        rowCount: ctx.rowCount,
-        colCount: ctx.colCount
-      })
-      writeTableMeta(view, ctx.tablePos, next, onEdit)
+      runTableActionInView(view, 'mergeRight', onEdit)
       scheduleRefresh()
     }, { disabled: (activeMerge ? activeMerge.c + activeMerge.cs : ctx.colIndex + 1) >= ctx.colCount })
     mk('⊞↓', zh ? '向下合并单元格' : 'Merge down', () => {
-      const next = expandTableMerge(ctx.meta, {
-        r: ctx.rowIndex,
-        c: ctx.colIndex,
-        direction: 'down',
-        rowCount: ctx.rowCount,
-        colCount: ctx.colCount
-      })
-      writeTableMeta(view, ctx.tablePos, next, onEdit)
+      runTableActionInView(view, 'mergeDown', onEdit)
       scheduleRefresh()
     }, { disabled: ctx.rowIndex === 0 || (activeMerge ? activeMerge.r + activeMerge.rs : ctx.rowIndex + 1) >= ctx.rowCount })
     if (activeMerge) {
       mk('⊟', zh ? '拆分合并单元格' : 'Split cell', () => {
-        const next = splitTableMerge(ctx.meta, ctx.rowIndex, ctx.colIndex)
-        writeTableMeta(view, ctx.tablePos, next, onEdit)
+        runTableActionInView(view, 'splitCell', onEdit)
         scheduleRefresh()
       }, { active: true })
     }
     sp()
 
-    // Distribute equal widths + reset sizing
-    mk('⟺', zh ? '平均分布列宽' : 'Distribute columns evenly', () => {
-      const containerW = Math.max(240, Math.round((activeTableEl?.parentElement?.clientWidth || view.dom.clientWidth) - 8))
-      const perCol = Math.max(60, Math.round(containerW / Math.max(1, ctx.colCount)))
-      const cols = Array.from({ length: ctx.colCount }, () => perCol)
-      writeTableMeta(view, ctx.tablePos, { ...(ctx.meta || {}), cols, width: '100%' }, onEdit)
+    // Auto-fit (clear manual cols/rows/width while keeping colors/merges/styles), Distribute equal widths, Reset GFM, Delete
+    const hasCustomSize = Boolean(
+      ctx.meta?.width ||
+      ctx.meta?.cols?.some((w) => w != null) ||
+      ctx.meta?.rows?.some((h) => h != null)
+    )
+    mk(zh ? '自适应' : 'Auto', zh ? '恢复列宽与行高自动适配内容（保留底纹/合并/框线）' : 'Auto-fit column widths & row heights', () => {
+      runTableActionInView(view, 'autoFit', onEdit)
+      scheduleRefresh()
+    }, { active: !hasCustomSize })
+    mk(zh ? '等宽' : 'Even', zh ? '平均分布列宽并铺满 100%' : 'Distribute columns evenly (100%)', () => {
+      runTableActionInView(view, 'distributeCols', onEdit)
       scheduleRefresh()
     })
-    mk('↺', zh ? '重置宽高与样式（恢复纯 GFM）' : 'Reset table layout', () => {
-      writeTableMeta(view, ctx.tablePos, null, onEdit)
+    mk('↺', zh ? '重置宽高与样式（恢复纯 GFM）' : 'Reset table layout to pure GFM', () => {
+      runTableActionInView(view, 'reset', onEdit)
       scheduleRefresh()
     }, { disabled: !ctx.meta })
     mk('🗑', zh ? '删除整个表格' : 'Delete table', () => {
-      if (ctx.metaPos != null) {
-        writeTableMeta(view, ctx.tablePos, null, onEdit)
-      }
-      const nextCtx = findActiveTableContext(view)
-      if (nextCtx) {
-        onEdit?.()
-        deleteTable(view.state, (tr) => view.dispatch(tr), view)
-      }
+      runTableActionInView(view, 'deleteTable', onEdit)
       hideOverlays()
     }, { danger: true })
 
-    // Live dim readout
+    // Live cell & dimension readout
     const infoTag = document.createElement('span')
     infoTag.className = 'qm-tb-info'
-    infoTag.textContent = `${ctx.rowCount}×${ctx.colCount}`
+    infoTag.textContent = `R${ctx.rowIndex + 1}·C${ctx.colIndex + 1} · ${ctx.rowCount}×${ctx.colCount}`
     toolbar.appendChild(infoTag)
   }
 
@@ -578,7 +819,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
     const tbW = toolbar.offsetWidth || 420
     const tbH = toolbar.offsetHeight || 30
     const clampedLeft = Math.max(scrollRect.left + 8, Math.min(rect.left, window.innerWidth - tbW - 12))
-    const aboveTop = rect.top - tbH - 8
+    const aboveTop = rect.top - tbH - 14
     const finalTop = aboveTop >= scrollRect.top + 4 ? aboveTop : Math.max(scrollRect.top + 6, Math.min(rect.bottom + 6, window.innerHeight - tbH - 8))
     toolbar.style.left = `${clampedLeft}px`
     toolbar.style.top = `${finalTop}px`
@@ -676,6 +917,90 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
     return null
   }
 
+  const updateMidInsertHover = (e) => {
+    if (dragging || hoveringMidBtn || (canEdit && !canEdit()) || host.offsetParent === null) return
+    const sr = host.closest('.editor-scroll')?.getBoundingClientRect()
+    if (!sr || sr.width === 0 || sr.height === 0) { hideMidInsert(); return }
+    const cx = e.clientX
+    const cy = e.clientY
+    const zh = isZhLocale(getT)
+    let matched = null
+    for (const block of host.querySelectorAll('.milkdown-table-block')) {
+      const tableEl = findRealTableElement(block)
+      if (!tableEl) continue
+      const tr = tableEl.getBoundingClientRect()
+      if (tr.width === 0 || tr.height === 0) continue
+      if (cx < tr.left - 26 || cx > tr.right + 16 || cy < tr.top - 26 || cy > tr.bottom + 16) continue
+      const rows = getAllRows(tableEl)
+      if (!rows.length) continue
+      const firstCells = [...rows[0].children].filter((el) => el.tagName === 'TD' || el.tagName === 'TH')
+      // Left outer edge -> middle row insert between row i-1 and row i (i = 1..rows.length)
+      if (cx >= tr.left - 24 && cx <= tr.left + 12) {
+        let best = null
+        for (let i = 1; i <= rows.length; i++) {
+          const y = i < rows.length ? rows[i].getBoundingClientRect().top : rows[rows.length - 1].getBoundingClientRect().bottom
+          const d = Math.abs(cy - y)
+          if (d <= 11 && (!best || d < best.d)) best = { i, y, d }
+        }
+        if (best && best.y >= sr.top + 6 && best.y <= sr.bottom - 6) {
+          matched = { type: 'row', tableEl, index: best.i, y: best.y, tr, rowCount: rows.length, colCount: firstCells.length }
+          break
+        }
+      }
+      // Top outer edge -> middle column insert before col j (j = 0..firstCells.length)
+      if (cy >= tr.top - 22 && cy <= tr.top + 10) {
+        let best = null
+        for (let j = 0; j <= firstCells.length; j++) {
+          const x = j < firstCells.length ? firstCells[j].getBoundingClientRect().left : firstCells[firstCells.length - 1].getBoundingClientRect().right
+          const d = Math.abs(cx - x)
+          if (d <= 11 && (!best || d < best.d)) best = { j, x, d }
+        }
+        if (best && best.x >= sr.left + 6 && best.x <= sr.right - 6) {
+          matched = { type: 'col', tableEl, index: best.j, x: best.x, tr, rowCount: rows.length, colCount: firstCells.length }
+          break
+        }
+      }
+    }
+    if (!matched) {
+      hideMidInsert()
+      return
+    }
+    hoveredMid = matched
+    if (matched.type === 'row') {
+      midInsertBtn.dataset.qmInsert = 'row'
+      midInsertBtn.title = matched.index < matched.rowCount
+        ? (zh ? `在第 ${matched.index + 1} 行上方插入新行` : `Insert row before row ${matched.index + 1}`)
+        : (zh ? '在表格末尾插入新行' : 'Append row')
+      midInsertBtn.style.left = `${Math.max(sr.left + 2, matched.tr.left - 18)}px`
+      midInsertBtn.style.top = `${matched.y - 9}px`
+      midInsertBtn.hidden = false
+      const lineL = Math.max(sr.left + 2, matched.tr.left)
+      const lineR = Math.min(sr.right - 4, matched.tr.right)
+      midInsertLine.style.left = `${lineL}px`
+      midInsertLine.style.top = `${matched.y - 1}px`
+      midInsertLine.style.width = `${Math.max(0, lineR - lineL)}px`
+      midInsertLine.style.height = '2px'
+      midInsertLine.hidden = false
+    } else {
+      midInsertBtn.dataset.qmInsert = 'col'
+      midInsertBtn.title = matched.index === 0
+        ? (zh ? '在最左侧（第 1 列前）插入新列' : 'Insert column before first column')
+        : matched.index < matched.colCount
+          ? (zh ? `在第 ${matched.index} 与第 ${matched.index + 1} 列之间插入新列` : `Insert column between ${matched.index} and ${matched.index + 1}`)
+          : (zh ? '在最右侧插入新列' : 'Append column')
+      midInsertBtn.style.left = `${matched.x - 9}px`
+      midInsertBtn.style.top = `${Math.max(sr.top + 2, matched.tr.top - 18)}px`
+      midInsertBtn.hidden = false
+      const lineT = Math.max(sr.top + 2, matched.tr.top)
+      const lineB = Math.min(sr.bottom - 4, matched.tr.bottom)
+      midInsertLine.style.left = `${matched.x - 1}px`
+      midInsertLine.style.top = `${lineT}px`
+      midInsertLine.style.width = '2px'
+      midInsertLine.style.height = `${Math.max(0, lineB - lineT)}px`
+      midInsertLine.hidden = false
+    }
+  }
+
   const onPointerMove = (e) => {
     if (dragging || (canEdit && !canEdit())) return
     const edge = detectEdge(e)
@@ -683,6 +1008,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
     if (edge?.type === 'col') host.style.cursor = 'col-resize'
     else if (edge?.type === 'row') host.style.cursor = 'row-resize'
     else if (host.style.cursor === 'col-resize' || host.style.cursor === 'row-resize') host.style.cursor = ''
+    updateMidInsertHover(e)
   }
 
   const onPointerDown = (e) => {
@@ -726,6 +1052,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
           if (Math.abs(me.clientX - startX) < 3) return
           moved = true
           dragging = true
+          hideMidInsert()
           toolbar.hidden = true
           addRowStrip.hidden = true
           addColStrip.hidden = true
@@ -768,6 +1095,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
           if (Math.abs(me.clientY - startY) < 3) return
           moved = true
           dragging = true
+          hideMidInsert()
           toolbar.hidden = true
           addRowStrip.hidden = true
           addColStrip.hidden = true
@@ -812,6 +1140,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
       toolbar.contains(target) ||
       addRowStrip.contains(target) ||
       addColStrip.contains(target) ||
+      midInsertBtn.contains(target) ||
       colorPopover?.contains(target)
     )
   )
@@ -894,5 +1223,7 @@ export function mountTableStudio({ host, getView, onEdit, canEdit, getT, cleanup
     addRowStrip.remove()
     addColStrip.remove()
     sizeBadge.remove()
+    midInsertLine.remove()
+    midInsertBtn.remove()
   })
 }

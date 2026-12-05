@@ -113,4 +113,8 @@ assert.ok(templates.footerTemplate.includes('class="pageNumber"'))
 assert.equal(normalizePdfOptions({ pageRanges: '1-3, 5, 8 - 10' }).pageRanges, '1-3, 5, 8-10')
 assert.throws(() => normalizePdfOptions({ pageRanges: '3-1' }), /invalid-page-range/)
 
-console.log('PASS PDF document: page setup, TOC, headers, ranges, CSP, and pagination')
+assert.ok(!document.includes('<div class="qm-pdf-watermark"'), 'no watermark markup when empty')
+const withWm = buildPdfDocument(content, { watermarkText: 'DRAFT <internal>' })
+assert.ok(withWm.includes('<div class="qm-pdf-watermark" aria-hidden="true">DRAFT &lt;internal&gt;</div>'))
+
+console.log('PASS PDF document: page setup, TOC, headers, watermark, ranges, CSP, and pagination')

@@ -247,6 +247,21 @@ body.qm-brush-active .ProseMirror {
 }
 
 /* -------- Word Table Studio Floating Controls -------- */
+/* Default unsized tables auto-fit column widths and row heights naturally
+   (overrides Crepe's forced min-width: 6rem / max-width: 20rem cell clamp). */
+.milkdown .ProseMirror .milkdown-table-block:not([data-qm-fixed='1']) .table-wrapper > table.children:not([data-hm-column-widths='true']):not([data-hm-column-preview='true']) {
+  table-layout: auto !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+}
+.milkdown .ProseMirror .milkdown-table-block:not([data-qm-fixed='1']) .table-wrapper > table.children:not([data-hm-column-widths='true']):not([data-hm-column-preview='true']) th,
+.milkdown .ProseMirror .milkdown-table-block:not([data-qm-fixed='1']) .table-wrapper > table.children:not([data-hm-column-widths='true']):not([data-hm-column-preview='true']) td {
+  min-width: 3rem !important;
+  max-width: none !important;
+  width: auto;
+  height: auto;
+}
 .milkdown-table-block[data-qm-table-w] .table-wrapper > table.children {
   width: var(--qm-table-w) !important;
   max-width: none !important;
@@ -254,9 +269,78 @@ body.qm-brush-active .ProseMirror {
 .milkdown-table-block[data-qm-fixed='1'] .table-wrapper > table.children {
   table-layout: fixed !important;
 }
+
+/* Table zebra striping (Crepe places header <tr><th> as tbody's first child) */
+.milkdown-table-block[data-qm-striped='1'] .table-wrapper > table.children > tbody > tr:nth-child(odd):not(:first-child):not(:has(> th)) > td:not([data-qm-bg='1']) {
+  background-color: color-mix(in srgb, var(--accent) 7%, var(--bg-elevated));
+}
+body.dark .milkdown-table-block[data-qm-striped='1'] .table-wrapper > table.children > tbody > tr:nth-child(odd):not(:first-child):not(:has(> th)) > td:not([data-qm-bg='1']) {
+  background-color: color-mix(in srgb, var(--accent) 11%, var(--bg-elevated));
+}
+
+/* Table border presets: all (full grid), three-line (academic 三线表), none */
+.milkdown-table-block[data-qm-borders='all'] .table-wrapper > table.children {
+  border: 1.5px solid var(--border) !important;
+  border-collapse: collapse;
+}
+.milkdown-table-block[data-qm-borders='all'] .table-wrapper > table.children th,
+.milkdown-table-block[data-qm-borders='all'] .table-wrapper > table.children td {
+  border: 1px solid var(--border) !important;
+}
+.milkdown-table-block[data-qm-borders='three-line'] .table-wrapper > table.children {
+  border-left: none !important;
+  border-right: none !important;
+  border-top: 2px solid var(--text-strong) !important;
+  border-bottom: 2px solid var(--text-strong) !important;
+  border-radius: 0 !important;
+  border-collapse: collapse !important;
+}
+.milkdown-table-block[data-qm-borders='three-line'] .table-wrapper > table.children th,
+.milkdown-table-block[data-qm-borders='three-line'] .table-wrapper > table.children td {
+  border-left: none !important;
+  border-right: none !important;
+  border-top: none !important;
+  border-bottom: none !important;
+  background-color: transparent;
+}
+.milkdown-table-block[data-qm-borders='three-line'] .table-wrapper > table.children > tbody > tr:first-child > th,
+.milkdown-table-block[data-qm-borders='three-line'] .table-wrapper > table.children > thead > tr:first-child > th {
+  border-top: 2px solid var(--text-strong) !important;
+  border-bottom: 1.25px solid var(--text-strong) !important;
+  font-weight: 700;
+}
+.milkdown-table-block[data-qm-borders='three-line'] .table-wrapper > table.children > tbody > tr:last-child > td {
+  border-bottom: 2px solid var(--text-strong) !important;
+}
+
+/* Compact table context submenu so all middle-insert & style options fit comfortably */
+.block-menu-submenu[data-context-submenu='table'] {
+  top: -72px;
+  max-height: min(calc(100vh - 80px), 440px);
+  padding: 4px;
+}
+.block-menu-submenu[data-context-submenu='table'] .block-menu-item {
+  padding: 4px 8px;
+  font-size: 12px;
+  min-height: 25px;
+}
+.block-menu-submenu[data-context-submenu='table'] .block-menu-divider {
+  margin: 3px 4px;
+}
+.milkdown-table-block[data-qm-borders='none'] .table-wrapper > table.children,
+.milkdown-table-block[data-qm-borders='none'] .table-wrapper > table.children th,
+.milkdown-table-block[data-qm-borders='none'] .table-wrapper > table.children td {
+  border: none !important;
+}
+.milkdown-table-block[data-qm-borders='none']:hover .table-wrapper > table.children th,
+.milkdown-table-block[data-qm-borders='none']:hover .table-wrapper > table.children td {
+  outline: 1px dashed color-mix(in srgb, var(--border) 65%, transparent);
+  outline-offset: -1px;
+}
+
 .qm-table-toolbar {
   position: fixed;
-  z-index: 940;
+  z-index: 160;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -272,8 +356,44 @@ body.qm-brush-active .ProseMirror {
 .qm-table-toolbar[hidden],
 .qm-table-add-row[hidden],
 .qm-table-add-col[hidden],
+.qm-table-mid-btn[hidden],
+.qm-table-mid-line[hidden],
 .qm-table-size-badge[hidden] {
   display: none !important;
+}
+
+/* Interactive middle-insert `+` boundary handle & accent guide line */
+.qm-table-mid-btn {
+  position: fixed;
+  z-index: 165;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1.5px solid #ffffff;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.24);
+  transition: transform 0.12s ease, background-color 0.12s ease;
+}
+.qm-table-mid-btn:hover {
+  transform: scale(1.16);
+  background: var(--accent-strong);
+}
+.qm-table-mid-line {
+  position: fixed;
+  z-index: 164;
+  background: var(--accent);
+  pointer-events: none;
+  border-radius: 2px;
+  box-shadow: 0 0 6px var(--accent-glow, rgba(59, 130, 246, 0.45));
 }
 .qm-tb-btn {
   display: inline-flex;
@@ -338,7 +458,7 @@ body.qm-brush-active .ProseMirror {
 .qm-table-add-row,
 .qm-table-add-col {
   position: fixed;
-  z-index: 920;
+  z-index: 150;
   border: 1px dashed var(--border);
   background: color-mix(in srgb, var(--bg-elevated) 82%, transparent);
   color: var(--muted);
@@ -562,8 +682,8 @@ body.qm-brush-active .ProseMirror {
   align-items: center;
   justify-content: center;
   height: 24px;
-  min-width: 23px;
-  padding: 0 3px;
+  min-width: 21px;
+  padding: 0 2px;
   border: 1px solid transparent;
   border-radius: 5px;
   background: transparent;
@@ -591,7 +711,7 @@ body.qm-brush-active .ProseMirror {
 }
 .qm-fbtn-txt { font-family: Georgia, var(--font-ui); font-size: 12.5px; }
 .qm-fbtn-txt code { font-family: var(--font-mono); font-size: 10.5px; }
-.qm-fbtn-label { padding: 0 5px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+.qm-fbtn-label { padding: 0 3.5px; font-size: 11px; font-weight: 500; white-space: nowrap; }
 .qm-fbtn-close { font-size: 11px; color: var(--muted); margin-top: 1px; }
 
 .qm-fsplit {
@@ -616,7 +736,7 @@ body.qm-brush-active .ProseMirror {
   width: 1px;
   height: 14px;
   background: var(--border-soft);
-  margin: 0 2px;
+  margin: 0 1px;
   flex: 0 0 auto;
 }
 
@@ -633,10 +753,10 @@ body.qm-brush-active .ProseMirror {
 }
 .qm-fselect:hover:not(:disabled) { border-color: var(--border); }
 .qm-fselect:focus { outline: none; border-color: var(--accent); }
-.qm-fselect-block { width: 66px; }
-.qm-fselect-font { width: 84px; }
+.qm-fselect-block { width: 60px; }
+.qm-fselect-font { width: 82px; }
 .qm-fselect-size { width: 54px; }
-.qm-fselect-paper { width: 58px; }
+.qm-fselect-paper { width: 56px; }
 
 /* Fixed floating popovers from FormatToolbar */
 .qm-fmt-pop {
@@ -735,6 +855,60 @@ body.qm-brush-active .ProseMirror {
 .qm-fmt-menu-item:hover { background: var(--popover-hover); color: var(--text-strong); }
 .qm-fmt-menu-item > span:first-child { width: 18px; text-align: center; font-size: 12.5px; color: var(--accent-strong); }
 .qm-fmt-menu-sep { height: 1px; background: var(--border-soft); margin: 3px 4px; }
+
+/* Paragraph line-height & spaceBefore/spaceAfter popover */
+.qm-spacing-pop {
+  min-width: 248px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.qm-spacing-section .qm-fmt-pop-title {
+  margin-bottom: 5px;
+}
+.qm-spacing-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.qm-spacing-chip {
+  height: 24px;
+  min-width: 34px;
+  padding: 0 7px;
+  border: 1px solid var(--border-soft);
+  border-radius: 5px;
+  background: var(--bg-editor);
+  color: var(--text);
+  font-size: 11px;
+  font-family: var(--font-mono);
+  cursor: pointer;
+  transition: background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.qm-spacing-chip:hover {
+  border-color: var(--accent);
+  color: var(--text-strong);
+}
+.qm-spacing-chip.is-active {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.qm-spacing-reset {
+  width: 100%;
+  height: 25px;
+  margin-top: 2px;
+  border: 1px solid var(--border-soft);
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.qm-spacing-reset:hover {
+  background: var(--hover);
+  color: var(--text-strong);
+}
 
 /* -------- Top Visual Ruler -------- */
 .qm-ruler-bar {
@@ -865,10 +1039,35 @@ body.qm-page-view .editor-host {
 }
 body.qm-page-view .editor-host .milkdown,
 body.qm-page-view .editor-host .ProseMirror {
+  position: relative;
+  z-index: 1;
   max-width: none !important;
   width: 100% !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
+}
+body.qm-page-view[data-qm-watermark] .editor-host {
+  position: relative;
+  overflow-x: clip;
+}
+body.qm-page-view[data-qm-watermark] .editor-host::after {
+  content: var(--qm-watermark-text);
+  position: absolute;
+  top: 42%;
+  left: 50%;
+  transform: translate(-50%, -50%) rotate(-32deg);
+  font-size: clamp(44px, 6.2vw, 78px);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  color: var(--text-strong);
+  opacity: 0.065;
+  white-space: nowrap;
+  pointer-events: none;
+  user-select: none;
+  z-index: 0;
+}
+body.dark.qm-page-view[data-qm-watermark] .editor-host::after {
+  opacity: 0.085;
 }
 
 /* Editable inline Page Header & Footer inside Page View */
@@ -1049,6 +1248,8 @@ body.qm-page-view .editor-host .ProseMirror {
   .qm-format-bar,
   .qm-ruler-bar,
   .qm-page-hf-bar,
+  .qm-table-mid-btn,
+  .qm-table-mid-line,
   .qm-fn-drawer {
     display: none !important;
   }

@@ -5,7 +5,7 @@ description: QuillMD 独立维护版本的来源、许可与联系边界说明�
 
 # 致谢与独立维护说明
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 本项目基于 杨庭毅 的 HorseMD（MIT 协议）独立维护，保留原作者版权与许可证声明；现为独立项目，不与原仓库同步或合并。
 

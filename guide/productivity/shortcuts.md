@@ -5,7 +5,7 @@ description: QuillMD 桌面端常用快捷键完整速查。
 
 # 快捷键
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 表格中的 `Ctrl/Cmd` 表示 Windows 使用 Ctrl、macOS 使用 Command。
 

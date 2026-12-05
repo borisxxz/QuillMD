@@ -5,7 +5,7 @@ description: 在 QuillMD 中创建文档、打开文件并理解保存状态。
 
 # 新建、打开与保存
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## 新建文档
 

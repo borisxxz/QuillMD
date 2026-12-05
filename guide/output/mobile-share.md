@@ -5,7 +5,7 @@ description: 在 iOS 和 Android 中把 QuillMD 文档导出到文件、网盘�
 
 # 移动端分享
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 移动端底部的“导出”会调用系统分享面板。文档尚未保存时，QuillMD 会先要求保存并确定文件名。
 

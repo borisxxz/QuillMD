@@ -5,7 +5,7 @@ description: 使用 CriticMarkup 标记新增、删除、替换和带评论的�
 
 # 审阅与 CriticMarkup
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 QuillMD 使用可读的 CriticMarkup 保存审阅痕迹。它仍然是普通 Markdown 文本，不依赖私有数据库。
 

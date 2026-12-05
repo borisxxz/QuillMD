@@ -5,7 +5,7 @@ description: QuillMD 价格、隐私、平台、格式兼容和功能范围常�
 
 # 常见问题
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 ## QuillMD 收费吗
 

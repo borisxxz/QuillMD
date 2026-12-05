@@ -21,11 +21,11 @@ QuillMD 是一款桌面 Markdown 编辑器（Electron + Milkdown/ProseMirror）�
 
 ## 关键事实
 
-- 版本：v0.0.2（2026-12，独立版本线）· 协议：MIT · 价格：免费
-- 平台：Windows（NSIS .exe）/ macOS（.dmg，Apple Silicon & Intel）/ Linux（.deb）/ Android（.apk）；iOS 当前需 Xcode 开发安装
+- 版本：v0.0.3（2026-12，独立版本线）· 协议：MIT · 价格：免费
+- 平台：Windows（NSIS .exe / portable .zip）/ macOS（.dmg/.zip，Apple Silicon & Intel）/ Linux（.deb / Arch Linux）
 - 技术栈：Electron + Vite + React + Milkdown Crepe（ProseMirror）
 - Typora 有的：所见即所得、表格、代码高亮、LaTeX 公式、Mermaid、任务列表、斜杠菜单、源码模式、自定义主题
-- Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、中英双语实时切换、8 套高对比度主题（4 浅 + 4 深）、Word 级格式栏（图片自由缩放排版、表格拖拽调宽高与合并底纹、A4 页面视图与标尺、脚注管理）、PDF 导出
+- Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、中英双语实时切换、8 套高对比度主题（4 浅 + 4 深）、默认 1280px 宽屏与一键铺满、Word 级格式栏（8 色荧光笔、格式刷、按段行距/段距、图片 8 手柄自由缩放与环绕、表格默认自适应/边缘 `+` 中间插行列/拖拽调宽高/斑马纹/三线表/合并底纹、A4 页面视图/标尺/页眉页脚/水印、脚注抽屉、精确中英文统计）、PDF/HTML 导出保真
 - 构建未签名：Windows SmartScreen 选「更多信息 → 仍要运行」；macOS 右键 → 打开
 
 - **GitHub 仓库**：https://github.com/borisxxz/QuillMD

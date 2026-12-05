@@ -5,7 +5,7 @@ description: 在 Apple 芯片或 Intel Mac 上安装 QuillMD，并处理未签�
 
 # macOS 安装
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 先根据[下载正确的版本](/getting-started/download)选择 Apple 芯片或 Intel 安装包。
 

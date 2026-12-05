@@ -5,11 +5,11 @@ description: 在 QuillMD 工作区添加多个文件夹，并管理文件树。
 
 # 工作区与文件夹
 
-<span class="version-badge">适用于 QuillMD v0.0.1</span>
+<span class="version-badge">适用于 QuillMD v0.0.3</span>
 
 工作区是左侧文件树的容器，可以同时挂载多个磁盘文件夹。添加新文件夹不会替换已有文件夹，也不会把它们复制到 QuillMD 内部。
 
-![包含多个目录的 QuillMD 工作区](/images/v0.0.1/workspace.png)
+![包含多个目录的 QuillMD 工作区](/images/v0.0.3/workspace.png)
 <span class="image-caption">根目录是工作区挂载点；其下文件和子目录可以展开、创建、重命名和删除。</span>
 
 ## 添加文件夹

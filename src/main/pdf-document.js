@@ -75,8 +75,12 @@ export function buildPdfDocument(source, options = {}) {
   const title = page.documentTitle || payload.title || 'QuillMD'
   const css = buildPdfCss(page)
   const toc = buildPdfToc(payload.headings, page)
+  const wm = page.watermarkText.trim()
+  const watermark = wm
+    ? `<div class="qm-pdf-watermark" aria-hidden="true">${escapeHtml(wm)}</div>`
+    : ''
   const csp = "default-src 'none'; img-src data: file: https: http:; style-src 'unsafe-inline'; font-src data: file:;"
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${escapeHtml(title)}</title><style>${css}</style></head><body>${toc}<main class="doc">${payload.html || ''}</main></body></html>`
+  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${escapeHtml(title)}</title><style>${css}</style></head><body>${watermark}${toc}<main class="doc">${payload.html || ''}</main></body></html>`
 }
 
 const templateStyle = 'font-size:8px;color:#777;width:100%;padding:0 12mm;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;display:flex;justify-content:space-between;gap:12px;'

@@ -40,7 +40,8 @@ export const DEFAULT_PDF_OPTIONS = Object.freeze({
   includeDate: true,
   footerEnabled: true,
   footerText: '',
-  includePageNumbers: true
+  includePageNumbers: true,
+  watermarkText: ''
 })
 
 const clamp = (value, min, max, fallback) => {
@@ -106,7 +107,8 @@ export function normalizePdfOptions(options = {}) {
     includeDate: options.includeDate === true,
     footerEnabled: options.footerEnabled !== false,
     footerText: String(options.footerText || '').slice(0, 300),
-    includePageNumbers: options.includePageNumbers !== false
+    includePageNumbers: options.includePageNumbers !== false,
+    watermarkText: String(options.watermarkText || '').slice(0, 80)
   }
 }
 

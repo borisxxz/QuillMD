@@ -2,7 +2,7 @@
 title: QuillMD — 一个窗口，装下所有 .md 文件
 description: 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，Windows / macOS / Linux / Android，MIT 协议
 project: independently-maintained
-version: v0.0.2
+version: v0.0.3
 license: MIT
 credit: Based on 杨庭毅's HorseMD (MIT License)
 ---
@@ -25,12 +25,14 @@ credit: Based on 杨庭毅's HorseMD (MIT License)
 | 03 | 所见即所得 | 打字就渲染。表格、代码高亮、LaTeX、Mermaid、任务清单都认。 | / |
 | 04 | 富文本复制 | 复制自带格式，粘进微信公众号、邮件、Notion 都不丢样式。 | Ctrl/⌘ C |
 
-更多：命令面板（Ctrl+P）、大纲面板（点标题即跳转）、源码模式（切换保持位置）、分屏、查找替换、PDF 导出、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、自定义主题（可迁移 Typora 主题）、标签拖拽排序、会话恢复、外部修改自动重载、中英双语界面。
+更多：顶部 Word 格式化工具栏（格式刷、下划线、8 色荧光笔、按段行距/段前段后间距、一键宽屏铺满、A4/Letter/B5 页面视图、标尺、页眉页脚与水印、脚注抽屉、动态 `[TOC]` 目录、分页符）、图片 8 手柄缩放与文字环绕、表格默认自适应与边缘 `+` 中间插行列/斑马纹/学术三线表/合并底纹、命令面板（Ctrl+P）、大纲面板、源码模式（切换保持位置）、分屏、查找替换、PDF/HTML 导出中心、Mermaid 全屏灯箱、精确中英文统计、自定义主题（可迁移 Typora 主题）、会话恢复、外部修改自动重载、中英双语界面。
 
-## 六套主题
+## 8 套高对比度主题
 
-明亮、暗夜，以及四套莫兰迪：雾、鼠尾草、玫瑰、暮色。
+- 浅色：暖纸琥珀、极简纯白、晴空青蓝、林间抹茶
+- 深色：深夜暖炭、极夜靛蓝、午夜紫韵、黑曜翠绿
 
 ## 链接
 
-- 本项目独立维护；下载地址、教程与反馈渠道请在自有站点中配置。
+- **GitHub 仓库与发行版**：https://github.com/borisxxz/QuillMD/releases
+- **CNB 国内镜像与发行版**：https://cnb.cool/boris007/QuillMD/-/releases

@@ -186,6 +186,14 @@ const materializeTableLayoutsForExport = (root, clone) => {
   const clonedTables = [...clone.querySelectorAll('table')]
   clonedTables.forEach((table, tableIndex) => {
     const source = sourceTables[tableIndex]
+    const sourceBlock = source?.closest?.('.milkdown-table-block')
+    if (sourceBlock?.getAttribute('data-qm-striped') === '1') {
+      table.setAttribute('data-qm-striped', '1')
+    }
+    const borderPreset = sourceBlock?.getAttribute('data-qm-borders')
+    if (borderPreset && ['all', 'three-line', 'none'].includes(borderPreset)) {
+      table.setAttribute('data-qm-borders', borderPreset)
+    }
     const sourceRow = source?.rows?.[0]
     const cells = [...(sourceRow?.cells || [])]
     const tableRect = source?.getBoundingClientRect()
@@ -416,20 +424,41 @@ const materializeInlineSvgForExport = (clone) => {
   })
 }
 
+const SAFE_EXPORT_CLASS_RE = /^(?:hm-hl-(?:yellow|green|blue|pink|purple|orange|red|gray)|hm-html-span|qm-page-break|qm-toc-card|qm-toc-header|qm-toc-list|qm-toc-item|qm-toc-l[1-6]|qm-img-node|qm-img-stage|qm-img-caption|qm-fn-ref|qm-figure|qm-styled-block)$/
+const SAFE_EXPORT_DATA_RE = /^data-(?:hm-pdf-|qm-(?:striped|borders|bg|merged-hidden|align)$)/
+const UNSAFE_CSS_RE = /(?:expression\s*\(|javascript:|url\s*\(|@import)/i
+
 const stripEditorAttributes = (clone) => {
   clone.querySelectorAll('*').forEach((el) => {
     if (el.closest('[data-hm-pdf-preserve]')) return
     const measuredTable = el.closest('table[data-hm-pdf-table-layout="measured"]')
     const preserveTableStyle = measuredTable &&
       (el === measuredTable || (el.tagName === 'COL' && el.hasAttribute('data-hm-pdf-column')))
-    el.removeAttribute('class')
-    if (!preserveTableStyle) el.removeAttribute('style')
+    const keptClasses = [...el.classList].filter((cls) => SAFE_EXPORT_CLASS_RE.test(cls))
+    const preserveWordStyle =
+      keptClasses.includes('hm-html-span') ||
+      keptClasses.includes('qm-styled-block') ||
+      keptClasses.includes('qm-figure') ||
+      el.hasAttribute('data-qm-bg') ||
+      el.hasAttribute('data-qm-merged-hidden') ||
+      el.hasAttribute('data-qm-align') ||
+      (el.tagName === 'IMG' && Boolean(el.closest('.qm-img-node, .qm-figure, p[data-qm-align]'))) ||
+      ((el.tagName === 'TR' || el.tagName === 'TD' || el.tagName === 'TH') &&
+        Boolean(el.getAttribute('style') && /(?:^|;)\s*(?:height|width|background-color|color|display)\s*:/i.test(el.getAttribute('style'))))
+    if (keptClasses.length) el.setAttribute('class', keptClasses.join(' '))
+    else el.removeAttribute('class')
+    if (!preserveTableStyle) {
+      const rawStyle = el.getAttribute('style') || ''
+      if (!preserveWordStyle || !rawStyle || UNSAFE_CSS_RE.test(rawStyle)) {
+        el.removeAttribute('style')
+      }
+    }
     el.removeAttribute('contenteditable')
     ;[...el.attributes].forEach((attribute) => {
       if (
         attribute.name.startsWith('on') ||
         (/^(?:href|src|xlink:href)$/i.test(attribute.name) && /^\s*javascript:/i.test(attribute.value)) ||
-        (attribute.name.startsWith('data-') && !attribute.name.startsWith('data-hm-pdf-')) ||
+        (attribute.name.startsWith('data-') && !SAFE_EXPORT_DATA_RE.test(attribute.name)) ||
         attribute.name.startsWith('aria-')
       ) {
         el.removeAttribute(attribute.name)

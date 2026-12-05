@@ -396,6 +396,9 @@ export function getFormatState(view) {
       fontFamily: '',
       align: 'left',
       indent: 0,
+      lineHeight: null,
+      spaceBefore: 0,
+      spaceAfter: 0,
       canUndo: false,
       canRedo: false
     }
@@ -458,6 +461,9 @@ export function getFormatState(view) {
     fontFamily: spanStyle['font-family'] || '',
     align: bStyle.align,
     indent: bStyle.indent,
+    lineHeight: bStyle.lineHeight,
+    spaceBefore: bStyle.spaceBefore,
+    spaceAfter: bStyle.spaceAfter,
     canUndo: undoDepth(state) > 0,
     canRedo: redoDepth(state) > 0
   }

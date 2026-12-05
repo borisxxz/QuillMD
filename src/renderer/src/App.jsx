@@ -463,7 +463,8 @@ export default function App() {
     settings.pageSize,
     settings.pageMarginLeftMm,
     settings.pageMarginRightMm,
-    settings.firstLineIndentEm
+    settings.firstLineIndentEm,
+    settings.watermarkText
   ])
   const markdownSyntax = useMemo(() => ({
     subscript: settings.markdownSubscript === true,
@@ -1535,6 +1536,14 @@ export default function App() {
                       value={settings.pageFooterText || ''}
                       placeholder={lang === 'zh' ? '点击输入页脚…' : 'Footer text…'}
                       onChange={(e) => updateSettings({ pageFooterText: e.target.value })}
+                    />
+                    <span className="qm-page-hf-tag">{lang === 'zh' ? '水印' : 'Watermark'}</span>
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={settings.watermarkText || ''}
+                      placeholder={lang === 'zh' ? '可选水印（如 内部草稿）…' : 'Watermark (optional)…'}
+                      onChange={(e) => updateSettings({ watermarkText: e.target.value })}
                     />
                   </div>
                 )}

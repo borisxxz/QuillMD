@@ -1,3 +1,4 @@
+import { getTableMenuContext } from './editor-table-studio.js'
 import { TextSelection } from '@milkdown/prose/state'
 import { keybindingMatchesEvent } from '../lib/commands/keybinding-normalize.js'
 import { getEffectiveKeybindingMap } from '../lib/commands/keybinding-store.js'
@@ -293,11 +294,13 @@ export function mountEditorInteractionBindings({
         reportActiveBlock()
         const activeSelection = currentView.state.selection
         const showTextFormatting = getSelectionToolbarEnabled?.() === false && !activeSelection.empty
+        const tableContext = getTableMenuContext(currentView)
         setCtxMenu({
           x: event.clientX,
           y: event.clientY,
           headingFold: headingFoldContext(currentView.state, at.pos),
           listConversion,
+          tableContext,
           blockPos,
           blockListConvertible,
           copySelection,

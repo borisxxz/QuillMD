@@ -162,7 +162,7 @@ async function main() {
       const trackRect = pageWidthTrack.getBoundingClientRect()
       pageWidthTrack.dispatchEvent(new PointerEvent('pointerdown', {
         bubbles: true,
-        clientX: trackRect.right - 1,
+        clientX: trackRect.right,
         clientY: trackRect.top + trackRect.height / 2
       }))
       await sleep(120)
@@ -175,12 +175,12 @@ async function main() {
       }
       window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }))
       await sleep(260)
-      if (settings().pageWidth !== 1400) throw new Error('Page-width fine tune did not persist after pointer release: ' + JSON.stringify(settings()))
+      if (settings().pageWidth !== 2000) throw new Error('Page-width fine tune did not persist after pointer release: ' + JSON.stringify(settings()))
       await clickPreset(['Editor width', '编辑区宽度', 'Page Width', '页面宽度'], ['Medium', '中', 'Standard', '标准'])
-      if (settings().pageWidth !== 800) throw new Error('Page width did not return to 800: ' + JSON.stringify(settings()))
+      if (settings().pageWidth !== 1280) throw new Error('Page width did not return to 1280: ' + JSON.stringify(settings()))
       await clickPreset(['Editor width', '编辑区宽度', 'Page Width', '页面宽度'], ['Wide', '宽'])
-      if (settings().pageWidth !== 1000) throw new Error('Page width did not persist 1000: ' + JSON.stringify(settings()))
-      if (cssVar('--editor-max-width') !== '1000px') throw new Error('Page width CSS variable did not update: ' + cssVar('--editor-max-width'))
+      if (settings().pageWidth !== 1560) throw new Error('Page width did not persist 1560: ' + JSON.stringify(settings()))
+      if (cssVar('--editor-max-width') !== '1560px') throw new Error('Page width CSS variable did not update: ' + cssVar('--editor-max-width'))
       const widePreviewWidth = typographyPreviewPage.getBoundingClientRect().width
       if (widePreviewWidth <= standardPreviewWidth + 20) {
         throw new Error('Wide page setting did not visibly widen the preview: ' + JSON.stringify({ standardPreviewWidth, widePreviewWidth }))

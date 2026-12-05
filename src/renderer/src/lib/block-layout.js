@@ -48,6 +48,14 @@ export function sanitizeBlockStyle(raw) {
     const lh = Number(raw.lineHeight)
     if (Number.isFinite(lh) && lh >= 1 && lh <= 3.5) out.lineHeight = Math.round(lh * 20) / 20
   }
+  if (raw.spaceBefore != null && raw.spaceBefore !== '') {
+    const sb = Math.round(Number(raw.spaceBefore))
+    if (Number.isFinite(sb) && sb > 0 && sb <= 96) out.spaceBefore = sb
+  }
+  if (raw.spaceAfter != null && raw.spaceAfter !== '') {
+    const sa = Math.round(Number(raw.spaceAfter))
+    if (Number.isFinite(sa) && sa > 0 && sa <= 96) out.spaceAfter = sa
+  }
   return Object.keys(out).length ? out : null
 }
 
@@ -75,5 +83,7 @@ export function blockStyleToInlineCss(style) {
   if (clean.align) parts.push(`text-align:${clean.align}`)
   if (clean.indent) parts.push(`text-indent:${clean.indent}em`)
   if (clean.lineHeight) parts.push(`line-height:${clean.lineHeight}`)
+  if (clean.spaceBefore) parts.push(`margin-top:${clean.spaceBefore}px`)
+  if (clean.spaceAfter) parts.push(`margin-bottom:${clean.spaceAfter}px`)
   return parts.join(';')
 }
