@@ -2,13 +2,16 @@
 
 本项目基于 杨庭毅 的 HorseMD（MIT 协议）独立维护，保留原作者版权与许可证声明；现为独立项目，不与原仓库同步或合并。
 
-## 已切断的本地上游关系
+## 独立仓库与发布关系
 
-- 已清除 git `origin` remote、远程跟踪分支与 `branch.main` 上游配置。
-- 已移除 `package.json` 的 repository/homepage/bugs 与 electron-builder GitHub publish。
-- 应用内更新默认不联网；只有显式测试 feed 才能启用，Release workflow 默认 `--publish never`。
+- 本仓库已与原上游 `BND-1/horseMD` 脱离，现独立托管于双远程：
+  - `github`：`git@github.com:borisxxz/QuillMD.git`（CI 与三平台安装包构建源）
+  - `cnb`：`https://cnb.cool/boris007/QuillMD`（国内镜像源与应用内更新源）
+- 已移除 `package.json` 的原上游 repository/homepage/bugs 与 `electron-builder` GitHub 自动发布配置。
+- **应用内更新**：在非离线模式下默认连接 CNB 公开 refs 与 Release `latest*.yml` 检查更新（SHA-512 校验）；开启「严格离线模式」后所有联网行为（更新、云同步、图床、外链、导出抓图、Pandoc 代理）全部拦截。
+- **Release workflow**：`electron-builder` 使用 `--publish never` 生成产物，经校验与 SHA-512 小写 hex 归一化后先上传至 GitHub Draft Release，由 `sync-cnb` 镜像到 CNB（先 draft 上传校验后公开），全部通过后由 `publish-release` 统一公开。
 - 官网、教程、设置页、状态栏、诊断报告不再打开原作者仓库、站点、Issue、微信或统计脚本。
-- `LICENSE` 原样保留；`docs/` 与 `CHANGELOG.md` 中的历史链接仅作为来源记录。
+- `LICENSE` 原样保留；`docs/` 中的历史链接仅作为来源记录。
 
 ## GitHub 网页上的 Fork 标签
 

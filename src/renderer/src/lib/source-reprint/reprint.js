@@ -435,7 +435,16 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
   // ---- children alignment -------------------------------------------------
   const mdChildren = (pmNode, mdNode) => {
     let kids = mdNode.children || []
-    if (pmNode.type.name === 'doc') kids = kids.filter((child) => !MD_SKIP_IN_DOC.has(child.type))
+    if (pmNode.type.name === 'doc') {
+      let hasPmFootnotes = false
+      for (let i = 0; i < pmNode.childCount; i += 1) {
+        if (pmNode.child(i).type.name === 'footnote_definition') {
+          hasPmFootnotes = true
+          break
+        }
+      }
+      kids = kids.filter((child) => !MD_SKIP_IN_DOC.has(child.type) || (hasPmFootnotes && child.type === 'footnoteDefinition'))
+    }
     if (kids.length === pmNode.childCount) return kids
     // `- - nested` (an item whose content starts with a list): the schema
     // makes Milkdown insert a synthetic empty first paragraph that has no

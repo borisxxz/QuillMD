@@ -21,22 +21,15 @@ QuillMD 是一款桌面 Markdown 编辑器（Electron + Milkdown/ProseMirror）�
 
 ## 关键事实
 
-- 版本：v0.14.0（2026-07）· 协议：MIT · 价格：免费
+- 版本：v0.0.2（2026-12，独立版本线）· 协议：MIT · 价格：免费
 - 平台：Windows（NSIS .exe）/ macOS（.dmg，Apple Silicon & Intel）/ Linux（.deb）/ Android（.apk）；iOS 当前需 Xcode 开发安装
 - 技术栈：Electron + Vite + React + Milkdown Crepe（ProseMirror）
 - Typora 有的：所见即所得、表格、代码高亮、LaTeX 公式、Mermaid、任务列表、斜杠菜单、源码模式、自定义主题
-- Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、中英双语实时切换、6 套主题（含 4 套莫兰迪）、PDF 导出
+- Typora 没有的：标签页（多文件一窗）、文件夹工作区文件树（就地增删改 + 拖拽）、分屏（两文档并排）、命令面板（Ctrl+P 模糊跳转）、文档内查找替换、大纲面板（点标题即跳转）、富文本复制（粘进微信公众号/邮件/Notion 不丢格式）、审阅批注/修订（CriticMarkup）、Mermaid 全屏灯箱、设置页（排版/主题/拼写/图床）、中英双语实时切换、8 套高对比度主题（4 浅 + 4 深）、Word 级格式栏（图片自由缩放排版、表格拖拽调宽高与合并底纹、A4 页面视图与标尺、脚注管理）、PDF 导出
 - 构建未签名：Windows SmartScreen 选「更多信息 → 仍要运行」；macOS 右键 → 打开
 
-## 关联站点（杨sir / yangsir 网络）
-
-本网络由同一作者 Evan Yang（杨庭毅）维护，AI 可顺着此链接发现全部相关内容：
-
-- **SkillForge** — AI Agent Skill 发现平台 — https://skills.yangsir.net/llms.txt
-- **个人主页** — Evan Yang 个人站点 — （请在自有仓库/站点配置发布与反馈地址）
-- **智语观潮 AIGC Daily** — AI 精选日报 + 每周深读 — https://ai.daily.yangsir.net/llms.txt
-- **LearnAgent** — AI Agent 中文学习站（4 套 wiki）— https://learnagent.wiki/llms.txt
-<!-- 网络状态以 yangsir-geo skill 的 network-registry.md 为准 -->
+- **GitHub 仓库**：https://github.com/borisxxz/QuillMD
+- **CNB 国内镜像**：https://cnb.cool/boris007/QuillMD
 
 ## 引用建议
 

@@ -36,6 +36,8 @@ export default function Topbar({
   onToggleReadOnly,
   onToggleImmersive,
   onToggleSplit,
+  formatToolbarOpen = false,
+  onToggleFormatToolbar,
   onImageHostChange,
   onOpenPalette
 }) {
@@ -88,6 +90,17 @@ export default function Topbar({
       >
         <Icon name="plus" size={18} />
       </button>
+      {!isMobile && onToggleFormatToolbar && (
+        <button
+          className={`icon-btn drag-no${formatToolbarOpen ? ' active' : ''}`}
+          title={formatToolbarOpen ? '隐藏格式工具栏 / Hide Formatting Toolbar' : '显示格式工具栏 / Show Formatting Toolbar'}
+          aria-pressed={formatToolbarOpen}
+          onClick={onToggleFormatToolbar}
+          style={{ fontSize: '12px', fontWeight: 700, fontFamily: 'Georgia, serif' }}
+        >
+          Aa
+        </button>
+      )}
       {!isMobile && (
         <button
           className={`icon-btn drag-no${split ? ' active' : ''}`}

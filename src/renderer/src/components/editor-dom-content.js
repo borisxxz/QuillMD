@@ -207,21 +207,24 @@ export function mountEditorContentBindings({
     return true
   }
 
-  let lastImageClick = { src: null, at: 0 }
+  let lastImageClick = { el: null, src: null, at: 0 }
   const onImageClick = (event) => {
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return
-    if (event.target.closest?.('.caption-input, .operation, .operation-item, .image-resize-handle, button, input, textarea')) return
+    if (event.target.closest?.('.caption-input, .operation, .operation-item, .image-resize-handle, .qm-editor-ui, button, input, textarea')) {
+      lastImageClick = { el: null, src: null, at: 0 }
+      return
+    }
     const image = event.target.closest?.('img') || event.target.closest?.('.image-wrapper')?.querySelector?.('img')
     if (!image || !view.dom.contains(image)) return
     const src = image.currentSrc || image.getAttribute('src')
     if (!src) return
     const now = event.timeStamp || Date.now()
-    if (lastImageClick.src === src && now - lastImageClick.at < 350) {
+    if (lastImageClick.el === image && lastImageClick.src === src && now - lastImageClick.at < 350) {
       event.preventDefault()
       setZoom({ type: 'img', src })
-      lastImageClick = { src: null, at: 0 }
+      lastImageClick = { el: null, src: null, at: 0 }
     } else {
-      lastImageClick = { src, at: now }
+      lastImageClick = { el: image, src, at: now }
     }
   }
 

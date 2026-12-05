@@ -5,6 +5,8 @@ import { buildPandocArgs, gfmSupportsMathDollars, PANDOC_FORMATS, parsePandocVer
 import { runSubprocess } from './subprocess.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
 import { applyPandocFigures } from './pandoc-figures.js'
+import { isOffline } from './offline.js'
+import { buildOfflineSubprocessEnv } from './security.js'
 
 // Formats whose output carries images (Typora puts rendered diagrams into
 // docx / epub too). MediaWiki and plain text keep the source.
@@ -154,7 +156,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
         input,
         cwd: sourceDir || undefined,
         timeoutMs: 120000,
-        env: process.env
+        env: isOffline() ? buildOfflineSubprocessEnv(process.env) : process.env
       })
       if (result.timedOut) return { ok: false, code: 'timeout', error: 'Pandoc timed out after 2 minutes.' }
       if (result.code !== 0) {

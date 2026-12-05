@@ -20,7 +20,7 @@ const appBuilderLib = dirname(require.resolve('app-builder-lib/package.json'))
 const template = join(appBuilderLib, 'templates', 'nsis', 'multiUser.nsh')
 
 const MARKER = 'QuillMD PATCH: known-folder lookup removed'
-const SYSTEM_BLOCK = /(?:\r?\n)?[ \t]*System::Store S[\s\S]*?[ \t]*System::Store L[ \t]*(?=\r?\n)/
+const SYSTEM_BLOCK_RE = /(?:\r?\n)?[ \t]*System::Store S[\s\S]*?[ \t]*System::Store L[ \t]*(?=\r?\n)/g
 
 async function main() {
   await access(template)
@@ -32,6 +32,11 @@ async function main() {
   if (!text.includes('SHGetKnownFolderPath')) {
     throw new Error(`unexpected multiUser.nsh: SHGetKnownFolderPath not found in ${template}`)
   }
+  const matches = [...text.matchAll(SYSTEM_BLOCK_RE)].filter((m) => m[0].includes('SHGetKnownFolderPath'))
+  if (matches.length !== 1) {
+    throw new Error(`expected exactly 1 System::Store block containing SHGetKnownFolderPath in ${template}, found ${matches.length}`)
+  }
+  const target = matches[0]
   const replacement = [
     '',
     `      # ${MARKER}`,
@@ -39,9 +44,9 @@ async function main() {
     '      # The old System::Call crashes installer startup on Windows 11 26300.',
     '',
   ].join('\n')
-  const next = text.replace(SYSTEM_BLOCK, replacement)
-  if (next === text) {
-    throw new Error(`could not replace the SHGetKnownFolderPath block in ${template}`)
+  const next = text.slice(0, target.index) + replacement + text.slice(target.index + target[0].length)
+  if (next.includes('SHGetKnownFolderPath')) {
+    throw new Error(`SHGetKnownFolderPath still present after patching ${template}`)
   }
   await writeFile(template, next, 'utf8')
   console.log(`[nsis] patched ${template}`)

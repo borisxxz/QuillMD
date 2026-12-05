@@ -6,7 +6,7 @@ Thanks for taking the time to contribute! 🎉
 
 ```bash
 # Clone your own independent repository
-cd QuillMD-independent
+cd QuillMD
 npm install        # if Electron's binary download is blocked (e.g. in China):
                    #   ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/ npm install
 npm run dev        # hot-reload dev mode

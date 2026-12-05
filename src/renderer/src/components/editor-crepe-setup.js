@@ -59,6 +59,8 @@ import { remarkFixMarkerOffsetForBom } from '../lib/remark-marker-bom-fix.js'
 import { remarkSpacedLinkDestinations } from '../lib/remark-spaced-link-destination.js'
 import { remarkNormalizeCodeLineEndings } from '../lib/remark-code-line-endings.js'
 import { createTableSpanPastePlugin, pasteIntoTableCell } from './editor-table-paste.js'
+import { createBlockLayoutPlugin } from './editor-block-layout.js'
+import { createUnderlineKeymapPlugin } from './editor-word-format.js'
 import {
   createStrikeGuardPlugin,
   createSubstitutionLiveReconstructPlugin,
@@ -111,6 +113,7 @@ export function applyImageText(ctx, tt) {
 export function createConfiguredCrepe({
   host,
   defaultValue,
+  getDocDir,
   getT,
   persistImage,
   notify,
@@ -199,7 +202,12 @@ export function createConfiguredCrepe({
     }))
     ctx.update(nodeViewCtx, (views) => [
       ...views,
-      ['html', (node, view, getPos) => renderHtmlNodeView(node, view, getPos)],
+      ['html', (node, view, getPos) => renderHtmlNodeView(node, view, getPos, {
+        getDocDir,
+        onEdit: markUserEdit,
+        canEdit: () => !isReadOnly?.(),
+        getT
+      })],
       ['frontmatter', (node, view, getPos) => renderFrontmatterNodeView(node, view, getPos, {
         labels: {
           edit: t('frontmatter.edit'),
@@ -284,7 +292,9 @@ export function createConfiguredCrepe({
       createMermaidSplitPlugin(),
       createSubstitutionLiveReconstructPlugin(),
       createMathBlockPromotionPlugin(),
-      createListTypeSyncPlugin()
+      createListTypeSyncPlugin(),
+      createBlockLayoutPlugin(getT),
+      createUnderlineKeymapPlugin(markUserEdit)
     ])
 
     ctx.update(remarkStringifyOptionsCtx, (opts) => ({

@@ -5,6 +5,8 @@ import { mountSvgCodeBlockToggle } from './editor-svg-codeblock.js'
 import { mountCodeBlockLanguageInput } from './editor-codeblock-language.js'
 import { mountEditorInteractionBindings } from './editor-dom-interactions.js'
 import { mountEditorLayoutBindings } from './editor-dom-layout.js'
+import { mountPlainImageLayoutControls } from './editor-image-controls.js'
+import { mountTableStudio } from './editor-table-studio.js'
 
 export function mountEditorDomBindings({
   view,
@@ -77,6 +79,22 @@ export function mountEditorDomBindings({
   mountCodeBlockLanguageInput({ view, cleanups, getT, isReadOnly })
   mountCodeBlockFold({ view, cleanups, getT })
   mountSvgCodeBlockToggle({ view, cleanups, getT })
+  mountPlainImageLayoutControls({
+    host,
+    getView: () => viewRef?.current || view,
+    onEdit: markUserEdit,
+    canEdit: () => !isReadOnly?.(),
+    getT,
+    cleanups
+  })
+  mountTableStudio({
+    host,
+    getView: () => viewRef?.current || view,
+    onEdit: markUserEdit,
+    canEdit: () => !isReadOnly?.(),
+    getT,
+    cleanups
+  })
 
   const platform = window.api?.platform
   const isMobile = platform === 'ios' || platform === 'android'

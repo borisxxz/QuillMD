@@ -19,7 +19,7 @@ renderer for iOS and Android, and the whole interface speaks both **English and 
 
 ## Features
 
-> Current release: **v0.0.1**. See the [CHANGELOG](./CHANGELOG.md).
+> Current release: **v0.0.2**. See the [CHANGELOG](./CHANGELOG.md).
 
 **Editing — everything Typora has**
 
@@ -145,14 +145,9 @@ Grab the latest installer from [GitHub Releases](https://github.com/borisxxz/Qui
 
 3. Start QuillMD from the applications menu. The current desktop release is built and package-validated on Ubuntu.
 
-## Community & support
+## Feedback & Support
 
-If QuillMD works well for you, come say hi 🐎 — talk Markdown, request features, report bugs.
-
-| Add me on WeChat | WeChat group | Buy me a coffee ☕ |
-| :---: | :---: | :---: |
-| <img src="./docs/community/wechat-personal.jpg" width="220" alt="Author's WeChat"> | <img src="./docs/community/wechat-group.jpg" width="220" alt="QuillMD WeChat group"> | <img src="./docs/community/coffee.jpg" width="220" alt="Buy the author a coffee"> |
-| Add me (note "QuillMD") and I'll pull you into the group | Scan to join (group QR refreshes periodically — **if expired, add me on the left**) | If it's useful, treat the author to a coffee — the best fuel for updates |
+Please file bug reports or feature requests in [GitHub Issues](https://github.com/borisxxz/QuillMD/issues). For security vulnerabilities, report them privately via [GitHub Security Advisories](https://github.com/borisxxz/QuillMD/security/advisories/new).
 
 ## Develop
 

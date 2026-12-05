@@ -39,6 +39,7 @@ import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { useEditorLightboxControls } from './editor-lightbox.js'
 import { applyImageText, createConfiguredCrepe } from './editor-crepe-setup.js'
+import { dirOf } from './editor-images.js'
 import { mountEditorDomBindings } from './editor-dom-bindings.js'
 import { mountEditorInputTrace, traceEditorEvent } from './editor-input-trace.js'
 import { mountSyncEventLog } from './editor-sync-event-log.js'
@@ -2041,6 +2042,7 @@ export default function Editor({
         chooseCodeBlockMountMode(normalized)
         return normalized
       })(),
+      getDocDir: () => dirOf(docPath),
       getT: (key) => tRef.current(key),
       persistImage,
       notify: fireToast,
@@ -4548,6 +4550,24 @@ export default function Editor({
           getPdfSource,
           getMarkdown,
           toggleHighlight,
+          applyTextFormat: api.applyTextFormat,
+          toggleInlineMark: api.toggleInlineMark,
+          applyInlineStyle: api.applyInlineStyle,
+          applyHighlightColor: api.applyHighlightColor,
+          applyBlockStyle: api.applyBlockStyle,
+          clearFormatting: api.clearFormatting,
+          captureFormatBrush: api.captureFormatBrush,
+          applyFormatBrush: api.applyFormatBrush,
+          runHistory: api.runHistory,
+          toggleListOrQuote: api.toggleListOrQuote,
+          insertTableGrid: api.insertTableGrid,
+          insertPageBreak: api.insertPageBreak,
+          insertToc: api.insertToc,
+          insertHr: api.insertHr,
+          insertCodeBlock: api.insertCodeBlock,
+          insertImageBlock: api.insertImageBlock,
+          insertInlineText: api.insertInlineText,
+          getFormatState: api.getFormatState,
           applyReviewMarkup,
           replaceMarkdown,
           flushMarkdown,

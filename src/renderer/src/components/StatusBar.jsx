@@ -96,22 +96,54 @@ function ThemePicker({
   return (
     <div className="block-switch" ref={ref}>
       <button className="status-btn" onClick={toggle} title={t('tip.toggleTheme')}>
-        <span className="theme-swatch" style={{ background: activeCustom ? 'var(--accent)' : cur.swatch }} />
+        {activeCustom ? (
+          <span className="theme-swatch" style={{ background: 'var(--accent)' }} />
+        ) : (
+          <span className="theme-swatch-tri" aria-hidden="true">
+            <i style={{ background: (cur.preview || [])[0] || cur.swatch }} />
+            <i style={{ background: (cur.preview || [])[1] || cur.swatch }} />
+            <i style={{ background: (cur.preview || [])[2] || cur.swatch }} />
+          </span>
+        )}
         {triggerLabel}
         <span className="block-switch-caret">▾</span>
       </button>
       {open && (
         <div className="block-switch-menu theme-menu">
-          {THEMES.map((th) => (
+          <div className="theme-menu-group-label">{lang === 'zh' ? '浅色' : 'Light'}</div>
+          {THEMES.filter((th) => !th.dark).map((th) => (
             <button
               key={th.id}
-              className={`block-menu-item${!customTheme && th.id === theme ? ' active' : ''}`}
+              className={`block-menu-item${!customTheme && th.id === cur.id ? ' active' : ''}`}
               onClick={() => {
                 setTheme(th.id)
                 setOpen(false)
               }}
             >
-              <span className="theme-swatch" style={{ background: th.swatch }} />
+              <span className="theme-swatch-tri" aria-hidden="true">
+                <i style={{ background: th.preview[0] }} />
+                <i style={{ background: th.preview[1] }} />
+                <i style={{ background: th.preview[2] }} />
+              </span>
+              <span className="block-menu-name">{lang === 'zh' ? th.zh : th.en}</span>
+            </button>
+          ))}
+          <div className="theme-menu-sep" />
+          <div className="theme-menu-group-label">{lang === 'zh' ? '深色' : 'Dark'}</div>
+          {THEMES.filter((th) => th.dark).map((th) => (
+            <button
+              key={th.id}
+              className={`block-menu-item${!customTheme && th.id === cur.id ? ' active' : ''}`}
+              onClick={() => {
+                setTheme(th.id)
+                setOpen(false)
+              }}
+            >
+              <span className="theme-swatch-tri" aria-hidden="true">
+                <i style={{ background: th.preview[0] }} />
+                <i style={{ background: th.preview[1] }} />
+                <i style={{ background: th.preview[2] }} />
+              </span>
               <span className="block-menu-name">{lang === 'zh' ? th.zh : th.en}</span>
             </button>
           ))}

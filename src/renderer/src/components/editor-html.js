@@ -1,6 +1,11 @@
 // Raw-HTML rendering for Milkdown's `html` node + block-type conversion.
 import { loadKatex } from '../lib/katex-lazy.js'
 import { convertHtmlSpans } from './editor-html-span.js'
+import { isManagedImageHtml } from '../lib/image-layout.js'
+import { isTableMetaComment } from '../lib/table-layout.js'
+import { isBlockStyleComment, isPageBreakHtml, isTocComment } from '../lib/block-layout.js'
+import { renderManagedImageNodeView } from './editor-image-controls.js'
+import { renderMetaCommentNodeView, renderPageBreakNodeView } from './editor-block-layout.js'
 
 // Tags we render as real DOM instead of escaped source. Split into block vs
 // inline so the node view returns the right wrapper element (a block <div> or an
@@ -162,8 +167,18 @@ const MEDIA_TARGET = 'video, audio, iframe'
 // unsafe/unknown html nodes to the default escaped-text rendering. The node is
 // an atom (no editable content), so we ignore inner DOM mutations — the original
 // HTML round-trips through attrs.value when saving.
-export function renderHtmlNodeView(node, view, getPos) {
+export function renderHtmlNodeView(node, view, getPos, options = {}) {
   const value = node.attrs?.value || ''
+  if (isTableMetaComment(value) || isBlockStyleComment(value) || isTocComment(value)) {
+    return renderMetaCommentNodeView(value)
+  }
+  if (isPageBreakHtml(value)) {
+    return renderPageBreakNodeView(value, view, getPos, options)
+  }
+  if (isManagedImageHtml(value)) {
+    const imgView = renderManagedImageNodeView(value, view, getPos, options)
+    if (imgView) return imgView
+  }
   const svg = SVG_RE.test(value) ? svgImageSrc(value) : null
   if (svg) return renderSvgNodeView(value, svg, view, getPos)
   const isBlock = BLOCK_RE.test(value)

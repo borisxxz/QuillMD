@@ -9,8 +9,8 @@ description: 在 Ubuntu / Debian（.deb）和 Arch Linux（pacman 包）上安�
 
 Linux 版提供两种安装包（均为 x86_64 / amd64）：
 
-- **.deb**：Ubuntu、Debian、Linux Mint 等 Debian 系发行版，文件名形如 `horse_0.13.29_amd64.deb`。
-- **.pkg.tar.xz**：Arch Linux、Manjaro、EndeavourOS 等 Arch 系发行版，文件名形如 `horse-0.13.251-x86_64.pkg.tar.xz`（v0.13.251 起提供），安装方法见下方 [Arch Linux](#arch-linux)。
+- **.deb**：Ubuntu、Debian、Linux Mint 等 Debian 系发行版，文件名形如 `quillmd_0.0.1_amd64.deb`。
+- **.pkg.tar.xz**：Arch Linux、Manjaro、EndeavourOS 等 Arch 系发行版，文件名形如 `quillmd-0.0.1-x86_64.pkg.tar.xz`，安装方法见下方 [Arch Linux](#arch-linux)。
 
 先从[下载正确的版本](/getting-started/download)获取对应的文件。
 
@@ -25,7 +25,7 @@ Linux 版提供两种安装包（均为 x86_64 / amd64）：
 打开终端，进入下载目录执行：
 
 ```bash
-sudo apt install ./horse_0.13.29_amd64.deb
+sudo apt install ./quillmd_0.0.1_amd64.deb
 ```
 
 `apt install ./文件名.deb` 会同时安装 QuillMD 和缺少的系统依赖。若已经用
@@ -43,22 +43,22 @@ sudo apt install ./horse_0.13.29_amd64.deb
 在下载目录执行：
 
 ```bash
-sudo pacman -U ./horse-0.13.251-x86_64.pkg.tar.xz
+sudo pacman -U ./quillmd-0.0.1-x86_64.pkg.tar.xz
 ```
 
 pacman 会同时安装缺少的系统依赖（gtk3、nss、alsa-lib 等，都来自官方仓库）。安装包未签名，本地安装默认不要求签名；如果你的 `pacman.conf` 把 `LocalFileSigLevel` 设成了 `Required`，请临时改回 `Optional`。
 
-更新时下载新版后重复同一条命令；卸载用 `sudo pacman -R horse`。QuillMD 提示“发现新版本”时，点“直接下载”会把对应的安装包下载到“下载”文件夹并打开所在位置（安装需要管理员密码，所以仍需运行上面的命令）。
+更新时下载新版后重复同一条命令；卸载用 `sudo pacman -R quillmd`。QuillMD 提示“发现新版本”时，点“直接下载”会把对应的安装包下载到“下载”文件夹并打开所在位置（安装需要管理员密码，所以仍需运行上面的命令）。
 
 ## 启动
 
 从应用菜单找到「QuillMD」启动。需要从终端启动时运行：
 
 ```bash
-horse
+quillmd
 ```
 
-（命令 `horse` 是指向 `/opt/QuillMD/horse` 的链接。）
+（命令 `quillmd` 是指向 `/opt/QuillMD/quillmd` 的链接。）
 
 在文件管理器中双击 `.md` 文件，或使用“打开方式 → QuillMD”，也可以通过安装包注册的 Markdown 文件关联打开文档。
 
@@ -77,8 +77,8 @@ Linux 版未经签名。安装时若提示信任问题，确认包来自 QuillMD
 ## 卸载
 
 ```bash
-sudo apt remove horse      # Ubuntu / Debian
-sudo pacman -R horse       # Arch
+sudo apt remove quillmd      # Ubuntu / Debian
+sudo pacman -R quillmd       # Arch
 ```
 
 卸载应用不会删除你自己保存的 Markdown 文件。

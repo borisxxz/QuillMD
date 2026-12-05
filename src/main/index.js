@@ -5,7 +5,7 @@ import fs from 'node:fs/promises'
 import { existsSync, statSync, realpathSync, constants as fsConstants } from 'node:fs'
 import { exec } from 'node:child_process'
 import { tmpdir } from 'node:os'
-import { canGrantLocalFonts, createLocalFontGrant, getAllowedExternalUrl } from './security.js'
+import { canGrantLocalFonts, createLocalFontGrant, getAllowedExternalUrl, isAllowedLocalFilePath, sanitizeUploadFilename } from './security.js'
 import { registerDocumentIpc } from './documents.js'
 import { registerFileSystemIpc } from './filesystem.js'
 import { registerSyncWorkspaceIpc } from './sync-workspaces.js'
@@ -403,14 +403,12 @@ function createWindow() {
     // states). macOS keeps its native traffic lights via hiddenInset above.
     titleBarOverlay: false,
     webPreferences: {
-      preload: join(__dirname, '../preload/index.mjs'),
-      // Security: keep the renderer isolated from Node. These are Electron's
-      // defaults, but we set them explicitly so the posture is obvious and
-      // robust against future default changes. sandbox stays off because the
-      // preload is an ES module (the sandbox requires a CommonJS preload).
+      preload: join(__dirname, '../preload/index.cjs'),
+      // Security: keep the renderer isolated from Node and inside Chromium's
+      // process sandbox (preload is bundled as CommonJS for sandbox support).
       contextIsolation: true,
       nodeIntegration: false,
-      sandbox: false,
+      sandbox: true,
       spellcheck: true,
       backgroundThrottling: !backgroundTestMode
     }
@@ -616,21 +614,30 @@ ipcMain.handle('shell:openExternal', async (event, url) => {
   }
   return openExternalUrl(url)
 })
+const isTrustedMainSender = (event) =>
+  Boolean(mainWindow && !mainWindow.isDestroyed() && event?.sender?.id === mainWindow.webContents.id)
+
 ipcMain.handle('shell:openFileUrl', async (event, url) => {
-  if (!mainWindow || event.sender.id !== mainWindow.webContents.id) {
+  if (!isTrustedMainSender(event)) {
     return { ok: false, error: 'Untrusted renderer.' }
   }
   try {
     const parsed = new URL(url)
     if (parsed.protocol !== 'file:') return { ok: false, error: 'Only file:// URLs are supported.' }
     const targetPath = fileURLToPath(parsed)
+    if (!isAllowedLocalFilePath(targetPath)) {
+      return { ok: false, error: 'Blocked opening executable or script file for security.' }
+    }
     const error = await shell.openPath(targetPath)
     return error ? { ok: false, error } : { ok: true }
   } catch (e) {
     return { ok: false, error: e?.message || 'Invalid file URL.' }
   }
 })
-ipcMain.handle('shell:showInFolder', async (_e, path) => shell.showItemInFolder(path))
+ipcMain.handle('shell:showInFolder', async (event, path) => {
+  if (!isTrustedMainSender(event)) return false
+  return shell.showItemInFolder(path)
+})
 ipcMain.handle('clipboard:writeText', (event, text) => {
   if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return false
   clipboard.writeText(String(text ?? ''))
@@ -672,14 +679,16 @@ async function collectThemeCss(dir, root, depth, acc) {
   }
 }
 
-ipcMain.handle('themes:list', async () => {
+ipcMain.handle('themes:list', async (event) => {
+  if (!isTrustedMainSender(event)) return []
   await ensureThemesDir()
   const acc = []
   await collectThemeCss(themesDir(), themesDir(), 0, acc)
   return acc.sort((a, b) => a.name.localeCompare(b.name) || a.file.localeCompare(b.file))
 })
 
-ipcMain.handle('themes:read', async (_e, file) => {
+ipcMain.handle('themes:read', async (event, file) => {
+  if (!isTrustedMainSender(event)) throw new Error('Untrusted renderer.')
   // A .css path inside the themes dir (may be nested). Reject traversal.
   if (!file || !/\.css$/i.test(file) || file.includes('..')) throw new Error('Invalid theme file.')
   const root = resolve(themesDir())
@@ -689,7 +698,8 @@ ipcMain.handle('themes:read', async (_e, file) => {
   return loadThemeCss(full, root)
 })
 
-ipcMain.handle('themes:reveal', async () => {
+ipcMain.handle('themes:reveal', async (event) => {
+  if (!isTrustedMainSender(event)) return 'Untrusted renderer.'
   await ensureThemesDir()
   return shell.openPath(themesDir())
 })
@@ -812,7 +822,10 @@ async function uploadViaServer(endpoint, name, bytes) {
   return parseUploadedUrl(text) // fallback: any http(s) URL in the body
 }
 
-ipcMain.handle('image:upload', async (_e, command, name, bytes) => {
+ipcMain.handle('image:upload', async (event, command, name, bytes) => {
+  if (!isTrustedMainSender(event)) {
+    return { ok: false, error: 'Untrusted renderer.' }
+  }
   if (isOffline()) {
     return { ok: false, offline: true, error: '离线模式已开启，图床上传不可用。' }
   }
@@ -838,8 +851,8 @@ ipcMain.handle('image:upload', async (_e, command, name, bytes) => {
   const beforeClip = clipboard.readText()
   let dir
   try {
-    dir = await fs.mkdtemp(join(tmpdir(), 'horsemd-img-'))
-    const safe = (name || 'image.png').replace(/[\\/:*?"<>|]/g, '_') || 'image.png'
+    dir = await fs.mkdtemp(join(tmpdir(), 'quillmd-img-'))
+    const safe = sanitizeUploadFilename(name)
     const file = join(dir, safe)
     await fs.writeFile(file, Buffer.from(bytes))
     const res = await runUploadCommand(String(command).trim(), file)
@@ -878,7 +891,8 @@ const uniqueAssetFile = (dir, name) => {
   return file
 }
 
-ipcMain.handle('attachment:save', async (_e, docPath, sourcePath) => {
+ipcMain.handle('attachment:save', async (event, docPath, sourcePath) => {
+  if (!isTrustedMainSender(event)) return { ok: false, error: 'Untrusted renderer.' }
   try {
     if (!docPath) return { ok: false, error: 'Save the document before attaching files.' }
     if (!sourcePath) return { ok: false, error: 'No attachment selected.' }
@@ -914,7 +928,8 @@ const pasteImagesDir = () => join(app.getPath('userData'), 'paste-images')
 // and return the relative path to insert into the Markdown (Typora-style). This
 // is the no-image-host path for a SAVED doc; without it, pasted images become
 // in-memory blob: URLs that vanish on reload.
-ipcMain.handle('image:save', async (_e, docPath, name, bytes) => {
+ipcMain.handle('image:save', async (event, docPath, name, bytes) => {
+  if (!isTrustedMainSender(event)) return { ok: false, error: 'Untrusted renderer.' }
   try {
     if (!docPath) return { ok: false, error: 'No document path.' }
     const dir = join(dirname(docPath), 'assets')
@@ -931,7 +946,8 @@ ipcMain.handle('image:save', async (_e, docPath, name, bytes) => {
 // Save an image pasted into an UNSAVED doc to the global paste folder and return
 // a file:// URL — so it shows immediately as a real path (not a base64 blob),
 // like Typora. It's relocated into ./assets when the doc is first saved.
-ipcMain.handle('image:savePaste', async (_e, name, bytes) => {
+ipcMain.handle('image:savePaste', async (event, name, bytes) => {
+  if (!isTrustedMainSender(event)) return { ok: false, error: 'Untrusted renderer.' }
   try {
     const dir = pasteImagesDir()
     await fs.mkdir(dir, { recursive: true })
@@ -947,10 +963,11 @@ ipcMain.handle('image:savePaste', async (_e, name, bytes) => {
 // or an absolute paste-folder path: base64 data URLs and file:// links in the
 // global paste folder are written/moved into the doc's ./assets and rewritten to
 // short relative paths (the Typora end-state). Other links are left untouched.
-ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
+ipcMain.handle('image:inlineForSave', async (event, content, targetPath) => {
+  if (!isTrustedMainSender(event)) return { content, changed: false }
   try {
     if (!content || !targetPath) return { content, changed: false }
-    const matches = [...content.matchAll(/(!\[[^\]]*\]\()([^)\s]+)(\))/g)]
+    const matches = [...content.matchAll(/(!\[[^\]]*\]\()([^)\s]+)(\))|(<img\b[^>]*?\bsrc=")([^"]+)(")/gi)]
     if (!matches.length) return { content, changed: false }
     const assetsDir = join(dirname(targetPath), 'assets')
     // Real path so the startsWith test below survives symlinks (e.g. macOS
@@ -972,7 +989,10 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
     let cursor = 0
     let changed = false
     for (const m of matches) {
-      const [full, pre, url] = m
+      const full = m[0]
+      const pre = m[1] != null ? m[1] : m[4]
+      const url = m[1] != null ? m[2] : m[5]
+      const post = m[1] != null ? m[3] : m[6]
       out += content.slice(cursor, m.index)
       cursor = m.index + full.length
       let replacement = full
@@ -983,7 +1003,7 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
           const ext = dataM[1].toLowerCase() === 'jpeg' ? 'jpg' : dataM[1].toLowerCase().replace(/[^a-z0-9]/g, '') || 'png'
           const file = uniqueImageFile(assetsDir, `image.${ext}`)
           await fs.writeFile(file, Buffer.from(dataM[2], 'base64'))
-          replacement = pre + 'assets/' + basename(file) + ')'
+          replacement = pre + 'assets/' + basename(file) + post
           changed = true
         } else if (/^file:\/\//i.test(url)) {
           const fsPath = fileURLToPath(url)
@@ -998,7 +1018,7 @@ ipcMain.handle('image:inlineForSave', async (_e, content, targetPath) => {
             const file = uniqueImageFile(assetsDir, basename(fsPath))
             await fs.copyFile(fsPath, file)
             fs.rm(fsPath, { force: true }).catch(() => {})
-            replacement = pre + 'assets/' + basename(file) + ')'
+            replacement = pre + 'assets/' + basename(file) + post
             changed = true
           }
         }

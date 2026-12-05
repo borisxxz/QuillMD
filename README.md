@@ -148,7 +148,7 @@ QuillMD 两个都给你：一个**单窗口**装下整个文件夹的文件树�
    sudo dpkg -i quillmd_x.x.x_amd64.deb
    sudo apt-get install -f   # 自动补齐依赖
    ```
-3. 从应用菜单启动。需要从终端启动时运行 `horse`。
+3. 从应用菜单启动。需要从终端启动时运行 `quillmd`。
 
 **Arch Linux / Manjaro**：下载 **`quillmd-x.x.x-x86_64.pkg.tar.xz`**，运行 `sudo pacman -U ./quillmd-x.x.x-x86_64.pkg.tar.xz`（自动安装依赖）。
 

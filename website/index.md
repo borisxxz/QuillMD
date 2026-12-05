@@ -2,7 +2,7 @@
 title: QuillMD — 一个窗口，装下所有 .md 文件
 description: 免费开源的 Typora 平替 Markdown 编辑器：所见即所得 + 标签页 + 文件树工作区，Windows / macOS / Linux / Android，MIT 协议
 project: independently-maintained
-version: v0.0.1
+version: v0.0.2
 license: MIT
 credit: Based on 杨庭毅's HorseMD (MIT License)
 ---

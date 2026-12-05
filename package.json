@@ -1,6 +1,6 @@
 {
   "name": "quillmd",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "description": "QuillMD — a warm, independent Markdown editor",
   "author": "QuillMD Maintainers",
   "license": "MIT",
@@ -227,7 +227,8 @@
     "test:s3-electron-sync": "node scripts/test-s3-electron-sync.mjs",
     "test:watchers": "node scripts/test-main-watchers.mjs",
     "test:criticmarkup": "node scripts/test-strike-guard.mjs && node scripts/test-substitution-headless.mjs",
-    "test:core": "npm run test:security && npm run test:pdf-export && npm run test:document-export && npm run test:ai-core && npm run test:find-modes && npm run test:offline-mode && npm run test:update-core && npm run test:update-cnb-feed && npm run test:editor-registry && npm run test:filesystem && npm run test:watchers && npm run test:source-map && npm run test:review && npm run test:criticmarkup && npm run test:editor-input && npm run test:ui-layout",
+    "test:word-studio": "node scripts/test-word-studio.mjs",
+    "test:core": "npm run test:security && npm run test:pdf-export && npm run test:document-export && npm run test:ai-core && npm run test:find-modes && npm run test:offline-mode && npm run test:update-core && npm run test:update-cnb-feed && npm run test:word-studio && npm run test:editor-registry && npm run test:filesystem && npm run test:watchers && npm run test:source-map && npm run test:review && npm run test:criticmarkup && npm run test:editor-input && npm run test:ui-layout",
     "cap:sync": "npm run build:mobile && cap sync",
     "cap:ios": "npm run build:mobile && cap sync ios && cap open ios",
     "cap:android": "npm run build:mobile && cap sync android && cap open android",

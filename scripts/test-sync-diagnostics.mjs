@@ -70,9 +70,10 @@ assert.match(buildSyncReport({ source: '', region: { error: 'x' } }), /改动定
 const short = issueUrl({ report: '短报告', version: '0.13.259', os: osLabel('win32'), title: '不一致', pastePrompt: '请粘贴' })
 assert.equal(short.disabled, true, 'standalone builds have no external feedback URL')
 const long = issueUrl({ report: '长'.repeat(5000), version: '1', os: 'macOS', title: 't', pastePrompt: '请粘贴' })
+assert.equal(long.disabled, true, 'standalone builds also disable long issue feedback URL')
 assert.equal(long.includesReport, false)
+assert.equal(long.url, '')
 assert.ok(long.url.length <= MAX_ISSUE_URL)
-assert.equal(new URL(long.url).searchParams.get('logs'), '请粘贴')
 assert.equal(osLabel('darwin'), 'macOS')
 assert.equal(osLabel('android'), '')
 

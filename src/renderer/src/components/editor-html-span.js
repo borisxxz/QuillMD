@@ -14,7 +14,7 @@
 // exactly as Yuque writes it.
 import { $markSchema } from '@milkdown/utils'
 
-const TAGS = 'font|span'
+const TAGS = 'font|span|u'
 const OPEN_RE = new RegExp(`^<(${TAGS})(?=[\\s>])[^>]*>$`, 'i')
 const CLOSE_RE = new RegExp(`^</(${TAGS})\\s*>$`, 'i')
 
@@ -137,7 +137,7 @@ export const htmlSpanSchema = $markSchema('html_span', () => ({
   // a stray <font>/<span> from a web page stays plain text, as before.
   parseDOM: [
     {
-      tag: 'font[data-hm-html-open], span[data-hm-html-open]',
+      tag: 'font[data-hm-html-open], span[data-hm-html-open], u[data-hm-html-open]',
       getAttrs: (dom) => {
         const tag = dom.tagName.toLowerCase()
         const open = dom.getAttribute('data-hm-html-open')
@@ -146,7 +146,7 @@ export const htmlSpanSchema = $markSchema('html_span', () => ({
     }
   ],
   toDOM: (mark) => {
-    const tag = mark.attrs.tag === 'font' ? 'font' : 'span'
+    const tag = mark.attrs.tag === 'font' ? 'font' : mark.attrs.tag === 'u' ? 'u' : 'span'
     return [tag, { ...tagAttributes(mark.attrs.open), class: 'hm-html-span', 'data-hm-html-open': mark.attrs.open }]
   },
   parseMarkdown: {
@@ -171,7 +171,7 @@ export const htmlSpanSchema = $markSchema('html_span', () => ({
 
 // remark-stringify handler: the authored tags around the phrasing content.
 export function htmlSpanStringifyHandler(node, _parent, state, info) {
-  const tag = node.tag === 'font' ? 'font' : 'span'
+  const tag = node.tag === 'font' ? 'font' : node.tag === 'u' ? 'u' : 'span'
   const open = typeof node.open === 'string' && OPEN_RE.test(node.open) ? node.open : `<${tag}>`
   const close = typeof node.close === 'string' && CLOSE_RE.test(node.close) ? node.close : `</${tag}>`
   const tracker = state.createTracker(info)

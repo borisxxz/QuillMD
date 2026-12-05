@@ -8,13 +8,23 @@ import StatusBar from './components/StatusBar.jsx'
 import SaveFab from './components/SaveFab.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import { Icon } from './components/icons.jsx'
-import { THEMES, DEFAULT_THEME, applyTheme } from './themes.js'
+import { THEMES, DEFAULT_THEME, applyTheme, resolveThemeId } from './themes.js'
 import { I18nProvider, translate, DEFAULT_LANG } from './i18n.jsx'
 import Welcome from './components/Welcome.jsx'
 import SettingsView from './components/SettingsView.jsx'
 import ActivityBar from './components/shell/ActivityBar.jsx'
 import Topbar from './components/shell/Topbar.jsx'
+import FormatToolbar from './components/shell/FormatToolbar.jsx'
+import EditorRuler from './components/shell/EditorRuler.jsx'
+import FootnoteDrawer from './components/shell/FootnoteDrawer.jsx'
 import FindBar from './components/shell/FindBar.jsx'
+import {
+  nextFootnoteLabel,
+  parseFootnotes,
+  removeFootnote,
+  renumberFootnotes,
+  upsertFootnoteDefinition
+} from './lib/footnotes.js'
 import EditorArea from './components/shell/EditorArea.jsx'
 import DropOpenOverlay from './components/shell/DropOpenOverlay.jsx'
 import UpdateToast from './components/UpdateToast.jsx'
@@ -35,6 +45,7 @@ import {
   applyHeadingSpacing,
   applyTableAutoWrap,
   applySoftBreakDisplay,
+  applyWordLayoutSettings,
   fontStack,
   writeFontStack,
   DEFAULT_FONT_MONO,
@@ -113,7 +124,8 @@ export default function App() {
   const [paneWidth, setPaneWidth] = useState(
     Math.max(PANE_MIN, Math.min(PANE_MAX, session.paneWidth ?? PANE_DEFAULT))
   )
-  const [theme, setTheme] = useState(session.theme || DEFAULT_THEME)
+  const [theme, setTheme] = useState(() => resolveThemeId(session.theme, DEFAULT_THEME))
+  const [footnoteDrawerOpen, setFootnoteDrawerOpen] = useState(false)
   // Active custom CSS theme (filename in userData/themes), or null. Overlays the
   // built-in base theme. `customThemes` is the list scanned from that folder.
   const [customTheme, setCustomTheme] = useState(session.customTheme || null)
@@ -444,6 +456,15 @@ export default function App() {
   useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])
+  useEffect(() => {
+    applyWordLayoutSettings(settings)
+  }, [
+    settings.pageView,
+    settings.pageSize,
+    settings.pageMarginLeftMm,
+    settings.pageMarginRightMm,
+    settings.firstLineIndentEm
+  ])
   const markdownSyntax = useMemo(() => ({
     subscript: settings.markdownSubscript === true,
     superscript: settings.markdownSuperscript === true
@@ -507,7 +528,8 @@ export default function App() {
 
   const cycleTheme = useCallback(() => {
     setTheme((cur) => {
-      const i = THEMES.findIndex((x) => x.id === cur)
+      const resolved = resolveThemeId(cur, DEFAULT_THEME)
+      const i = THEMES.findIndex((x) => x.id === resolved)
       return THEMES[(i + 1) % THEMES.length].id
     })
     setCustomTheme(null)
@@ -1344,6 +1366,8 @@ export default function App() {
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
         onToggleReadOnly={() => updateSettings({ mobileReadOnly: !settings.mobileReadOnly })}
         onToggleSplit={toggleSplit}
+        formatToolbarOpen={settings.showFormatToolbar !== false}
+        onToggleFormatToolbar={() => updateSettings({ showFormatToolbar: settings.showFormatToolbar === false })}
         onImageHostChange={(cmd) => updateSettings({ imageUploadCommand: cmd })}
         onOpenPalette={() => setPaletteOpen(true)}
         onToggleImmersive={home || activeTab?.kind === 'settings' ? undefined : toggleImmersive}
@@ -1421,6 +1445,114 @@ export default function App() {
         )}
 
         <main className="pane-center">
+          {!home && activeTab && activeTab.kind !== 'settings' && !isPlainTextDoc(activeTab) && (() => {
+            const targetId = (split && focusedPane === 'right' && splitId) ? splitId : activeId
+            const targetTab = tabs.find((x) => x.id === targetId) || activeTab
+            const targetPlain = isPlainTextDoc(targetTab)
+            const targetHeavySource = targetTab?.heavy && !richForced.has(targetTab.id)
+            const targetInSource = targetHeavySource || (sourceMode && targetTab?.id === activeId)
+            const currentMd = liveContentRef.current.get(targetTab?.id) ?? targetTab?.content ?? ''
+            const docFootnotes = parseFootnotes(currentMd)
+
+            const commitTabMarkdown = (nextMd) => {
+              if (!targetTab || nextMd == null) return
+              liveContentRef.current.set(targetTab.id, nextMd)
+              updateContent(targetTab.id, nextMd)
+              const ta = sourceTextareas.current[targetTab.id]
+              if (ta) setTextareaSourceValue(ta, nextMd)
+              const api = editorApis.current[targetTab.id]
+              if (api && !targetInSource) api.replaceMarkdown?.(nextMd)
+            }
+
+            const handleInsertFootnote = () => {
+              if (!targetTab || readOnly) return
+              if (targetInSource) {
+                const ta = sourceTextareas.current[targetTab.id]
+                const baseMd = ta ? getTextareaSourceValue(ta) : currentMd
+                const label = nextFootnoteLabel(baseMd)
+                const pos = ta ? (ta.selectionEnd ?? baseMd.length) : baseMd.length
+                const withRef = baseMd.slice(0, pos) + `[^${label}]` + baseMd.slice(pos)
+                const placeholder = lang === 'zh' ? '在此输入脚注内容' : 'Footnote text'
+                commitTabMarkdown(upsertFootnoteDefinition(withRef, label, placeholder))
+                setFootnoteDrawerOpen(true)
+                return
+              }
+              const api = editorApis.current[targetTab.id]
+              const baseMd = api?.flushMarkdown?.({ force: true }) ?? currentMd
+              const label = nextFootnoteLabel(baseMd)
+              api?.insertInlineText?.(`[^${label}]`)
+              const afterRef = api?.flushMarkdown?.({ force: true }) ?? `${baseMd}[^${label}]`
+              const placeholder = lang === 'zh' ? '在此输入脚注内容' : 'Footnote text'
+              commitTabMarkdown(upsertFootnoteDefinition(afterRef, label, placeholder))
+              setFootnoteDrawerOpen(true)
+            }
+
+            const latestMd = () => {
+              if (!targetTab) return ''
+              if (targetInSource) {
+                const ta = sourceTextareas.current[targetTab.id]
+                return ta ? getTextareaSourceValue(ta) : currentMd
+              }
+              return editorApis.current[targetTab.id]?.flushMarkdown?.({ force: true }) ?? currentMd
+            }
+
+            return (
+              <>
+                <FormatToolbar
+                  visible={settings.showFormatToolbar !== false && !immersive}
+                  readOnly={readOnly}
+                  sourceMode={targetInSource}
+                  plainText={targetPlain}
+                  lang={lang}
+                  getApi={() => editorApis.current[targetTab?.id]}
+                  getSourceTextarea={() => sourceTextareas.current[targetTab?.id] || sourceRef.current}
+                  settings={settings}
+                  onUpdateSettings={updateSettings}
+                  onInsertFootnote={handleInsertFootnote}
+                  onToggleFootnotes={() => setFootnoteDrawerOpen((v) => !v)}
+                  footnoteDrawerOpen={footnoteDrawerOpen}
+                  footnoteCount={docFootnotes.length}
+                  onHide={() => updateSettings({ showFormatToolbar: false })}
+                />
+                <EditorRuler
+                  visible={settings.showRuler === true && !immersive && !targetInSource}
+                  settings={settings}
+                  onUpdateSettings={updateSettings}
+                  lang={lang}
+                />
+                {settings.pageView === true && !immersive && !targetInSource && (
+                  <div className="qm-page-hf-bar">
+                    <span className="qm-page-hf-tag">{lang === 'zh' ? '页眉' : 'Header'}</span>
+                    <input
+                      type="text"
+                      value={settings.pageHeaderText || ''}
+                      placeholder={lang === 'zh' ? '点击输入页眉（同步至 PDF 导出）…' : 'Header text (synced to PDF export)…'}
+                      onChange={(e) => updateSettings({ pageHeaderText: e.target.value })}
+                    />
+                    <span className="qm-page-hf-tag">{lang === 'zh' ? '页脚' : 'Footer'}</span>
+                    <input
+                      type="text"
+                      value={settings.pageFooterText || ''}
+                      placeholder={lang === 'zh' ? '点击输入页脚…' : 'Footer text…'}
+                      onChange={(e) => updateSettings({ pageFooterText: e.target.value })}
+                    />
+                  </div>
+                )}
+                <FootnoteDrawer
+                  open={footnoteDrawerOpen}
+                  lang={lang}
+                  readOnly={readOnly}
+                  footnotes={docFootnotes}
+                  onClose={() => setFootnoteDrawerOpen(false)}
+                  onAdd={handleInsertFootnote}
+                  onSave={(label, content) => commitTabMarkdown(upsertFootnoteDefinition(latestMd(), label, content))}
+                  onDelete={(label) => commitTabMarkdown(removeFootnote(latestMd(), label))}
+                  onRenumber={() => commitTabMarkdown(renumberFootnotes(latestMd()))}
+                />
+              </>
+            )
+          })()}
+
           {find.open && (
             <FindBar
               find={find}

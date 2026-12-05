@@ -40,14 +40,37 @@ async function json(url, init) {
   return data
 }
 
+async function findGitHubReleaseByTag(tag) {
+  for (let page = 1; page <= 20; page++) {
+    const batch = await json(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100&page=${page}`, {
+      headers: ghHeaders,
+    })
+    if (!Array.isArray(batch) || batch.length === 0) break
+    const hit = batch.find((item) => item.tag_name === tag)
+    if (hit) return hit
+    if (batch.length < 100) break
+  }
+  return null
+}
+
+async function findCnbReleaseByTag(tag) {
+  for (let page = 1; page <= 20; page++) {
+    const batch = await json(`${CNB_API}/${CNB_REPO}/-/releases?page=${page}&page_size=100`, {
+      headers: cnbHeaders,
+    })
+    if (!Array.isArray(batch) || batch.length === 0) break
+    const hit = batch.find((item) => item.tag_name === tag)
+    if (hit) return hit
+    if (batch.length < 100) break
+  }
+  return null
+}
+
 async function main() {
   // The tag endpoint does not return draft releases, and the workflow runs
-  // while the GitHub release is still draft. List releases instead and pick
+  // while the GitHub release is still draft. List releases (paginated) and pick
   // the tag; the Actions token can see drafts in its own repository.
-  const ghReleases = await json(`https://api.github.com/repos/${GITHUB_REPO}/releases?per_page=100`, {
-    headers: ghHeaders,
-  })
-  const release = (Array.isArray(ghReleases) ? ghReleases : []).find((item) => item.tag_name === TAG)
+  const release = await findGitHubReleaseByTag(TAG)
   if (!release) throw new Error(`GitHub release ${TAG} was not found (draft included)`)
   const assets = Array.isArray(release.assets) ? release.assets : []
   if (!assets.length) throw new Error(`GitHub release ${TAG} has no assets`)
@@ -58,9 +81,10 @@ async function main() {
   const selected = only.length ? assets.filter((asset) => only.includes(asset.name)) : assets
   if (!selected.length) throw new Error(`no selected release assets matched CNB_SYNC_ASSETS=${only.join(',')}`)
 
-  const list = await json(`${CNB_API}/${CNB_REPO}/-/releases`, { headers: cnbHeaders })
-  let cnbRelease = (Array.isArray(list) ? list : []).find((item) => item.tag_name === TAG)
+  let cnbRelease = await findCnbReleaseByTag(TAG)
+  let createdAsDraft = false
   if (!cnbRelease) {
+    // Create as draft first so mid-transfer failures never expose a partial public latest release.
     cnbRelease = await json(`${CNB_API}/${CNB_REPO}/-/releases`, {
       method: 'POST',
       headers: { ...cnbHeaders, 'Content-Type': 'application/json' },
@@ -68,11 +92,12 @@ async function main() {
         tag_name: TAG,
         name: release.name || `QuillMD ${TAG.replace(/^v/, '')}`,
         body: release.body || '',
-        draft: false,
+        draft: true,
         prerelease: Boolean(release.prerelease),
-        make_latest: 'true',
+        make_latest: 'false',
       }),
     })
+    createdAsDraft = true
   }
 
   const releaseId = cnbRelease.id
@@ -138,6 +163,18 @@ async function main() {
     if (Number(got.size) !== Number(asset.size)) {
       throw new Error(`CNB size mismatch for ${asset.name}: ${got.size} != ${asset.size}`)
     }
+  }
+  if (createdAsDraft || final.draft) {
+    await json(`${CNB_API}/${CNB_REPO}/-/releases/${releaseId}`, {
+      method: 'PATCH',
+      headers: { ...cnbHeaders, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        draft: false,
+        prerelease: Boolean(release.prerelease),
+        make_latest: 'true',
+      }),
+    })
+    console.log(`Published CNB release ${TAG} after verifying all assets`)
   }
   console.log(`CNB mirror complete: ${finalAssets.length}/${assets.length} assets`)
 }

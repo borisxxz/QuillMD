@@ -8,11 +8,25 @@ import PdfSettings from './PdfSettings.jsx'
 import './pdf-export.css'
 
 export default function PdfExportStudio({ request, saving, saveError, onCancel, onSave, t }) {
-  const [options, setOptions] = useState(() => ({
-    ...createPdfOptions(request.source?.title || '', t('pdf.tocTitle')),
-    // Seed from the user's last-chosen density so "pick once, persists" holds.
-    densityPreset: loadSettings().lastPdfDensityPreset || 'standard'
-  }))
+  const [options, setOptions] = useState(() => {
+    const s = loadSettings()
+    const base = createPdfOptions(request.source?.title || '', t('pdf.tocTitle'))
+    const paperPatch = s.pageSize === 'B5'
+      ? { pageSize: 'Custom', customWidth: 176, customHeight: 250 }
+      : ['A4', 'Letter'].includes(s.pageSize)
+        ? { pageSize: s.pageSize }
+        : {}
+    const hasHeader = Boolean(s.pageHeaderText && s.pageHeaderText.trim())
+    const hasFooter = Boolean(s.pageFooterText && s.pageFooterText.trim())
+    return {
+      ...base,
+      ...paperPatch,
+      ...(hasHeader ? { headerEnabled: true, headerText: s.pageHeaderText.trim() } : {}),
+      ...(hasFooter ? { footerEnabled: true, footerText: s.pageFooterText.trim() } : {}),
+      // Seed from the user's last-chosen density so "pick once, persists" holds.
+      densityPreset: s.lastPdfDensityPreset || 'standard'
+    }
+  })
   const normalized = useMemo(() => {
     try {
       return { options: normalizePdfOptions(options), error: null }

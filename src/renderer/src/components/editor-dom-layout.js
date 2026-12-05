@@ -44,6 +44,7 @@ const readRenderedColumnWidths = (table) => {
 }
 
 const applyColumnGroupWidths = (table, widths) => {
+  if (table?.dataset?.qmSized === '1' || table?.closest?.('.milkdown-table-block[data-qm-sized="1"]')) return
   const wrapper = table.closest('.table-wrapper')
   const pendingScrollLeft = wrapper?.__horsemdTableScrollLeft
   const scrollLeft = Number.isFinite(pendingScrollLeft)

@@ -16,7 +16,8 @@ const stripEditorOnlyForExport = (clone) => {
         '.preview-panel, .cell-handle, .line-handle, .handle, .add-button, ' +
         '.operation, .operation-item, .drag-preview, .milkdown-block-handle, ' +
         '.milkdown-toolbar, .image-resize-handle, .label-wrapper, .hm-frontmatter-wrap, ' +
-        '.hm-review-widget, .hm-review-card, .ProseMirror-separator, .ProseMirror-trailingBreak'
+        '.hm-review-widget, .hm-review-card, .ProseMirror-separator, .ProseMirror-trailingBreak, ' +
+        '.qm-editor-ui, .qm-meta-para, .qm-meta-comment, .qm-toc-marker-para'
     )
     .forEach((el) => el.remove())
   clone.querySelectorAll('script, iframe, object, embed, form').forEach((el) => el.remove())

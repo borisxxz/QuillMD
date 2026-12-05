@@ -238,10 +238,10 @@ export function buildInlineMap({ source, block, quoteDepth = 0 }) {
         break
       }
       case 'hmHtmlSpan': {
-        // Editable <font>/<span>: skip the authored open tag, map the
+        // Editable <font>/<span>/<u>: skip the authored open tag, map the
         // content, skip the close tag.
         const first = node.children?.[0]
-        const open = /^<(?:font|span)(?=[\s>])[^>]*>/i.exec(source.slice(cursor, bound))
+        const open = /^<(?:font|span|u)(?=[\s>])[^>]*>/i.exec(source.slice(cursor, bound))
         if (Number.isInteger(startOf(first))) cursor = startOf(first)
         else if (open) cursor += open[0].length
         else { failed = true; return }
@@ -249,7 +249,7 @@ export function buildInlineMap({ source, block, quoteDepth = 0 }) {
         if (failed) return
         if (Number.isInteger(nodeEnd)) cursor = nodeEnd
         else {
-          const close = /^<\/(?:font|span)\s*>/i.exec(source.slice(cursor, bound))
+          const close = /^<\/(?:font|span|u)\s*>/i.exec(source.slice(cursor, bound))
           if (!close) { failed = true; return }
           cursor += close[0].length
         }

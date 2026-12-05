@@ -250,7 +250,7 @@ async function main() {
       }
 
       await clickNav(['Appearance', '外观'])
-      const themeClasses = ['theme-morandi', 'theme-morandi-rose', 'theme-morandi-blue', 'theme-morandi-dark']
+      const themeClasses = ['theme-pure', 'theme-azure', 'theme-matcha', 'theme-nord', 'theme-violet', 'theme-obsidian']
       const assertBuiltInTheme = (expected) => {
         const actual = document.body.className
         if (!document.body.classList.contains(expected.base)) {
@@ -277,12 +277,14 @@ async function main() {
         }
       }
       const builtInThemes = [
-        { id: 'light', name: 'Warm Light', base: 'light', cls: '' },
-        { id: 'dark', name: 'Warm Dark', base: 'dark', cls: '' },
-        { id: 'morandi', name: 'Morandi Sage', base: 'light', cls: 'theme-morandi' },
-        { id: 'morandi-rose', name: 'Morandi Rose', base: 'light', cls: 'theme-morandi-rose' },
-        { id: 'morandi-blue', name: 'Morandi Mist', base: 'light', cls: 'theme-morandi-blue' },
-        { id: 'morandi-dark', name: 'Morandi Dusk', base: 'dark', cls: 'theme-morandi-dark' }
+        { id: 'light', name: 'Warm Amber', base: 'light', cls: '' },
+        { id: 'pure', name: 'Pure Studio', base: 'light', cls: 'theme-pure' },
+        { id: 'azure', name: 'Coastal Azure', base: 'light', cls: 'theme-azure' },
+        { id: 'matcha', name: 'Botanical Jade', base: 'light', cls: 'theme-matcha' },
+        { id: 'dark', name: 'Warm Espresso', base: 'dark', cls: '' },
+        { id: 'nord', name: 'Arctic Indigo', base: 'dark', cls: 'theme-nord' },
+        { id: 'violet', name: 'Midnight Violet', base: 'dark', cls: 'theme-violet' },
+        { id: 'obsidian', name: 'Obsidian Emerald', base: 'dark', cls: 'theme-obsidian' }
       ]
       for (const expected of builtInThemes) {
         const themeButton = buttons().find((button) => (button.title || textOf(button)) === expected.name)
@@ -301,8 +303,8 @@ async function main() {
       if (!/codex-custom-theme-marker/.test(document.querySelector('#hm-custom-theme')?.textContent || '')) {
         throw new Error('Custom theme CSS was not injected')
       }
-      const lightTheme = buttons().find((button) => (button.title || textOf(button)) === 'Warm Light')
-      if (!lightTheme) throw new Error('Missing Warm Light after custom theme')
+      const lightTheme = buttons().find((button) => (button.title || textOf(button)) === 'Warm Amber')
+      if (!lightTheme) throw new Error('Missing Warm Amber after custom theme')
       lightTheme.click()
       await sleep(520)
       assertBuiltInTheme(builtInThemes[0])
@@ -321,16 +323,16 @@ async function main() {
       if (settings().fontSize !== 14) throw new Error('Status bar font size did not persist 14: ' + JSON.stringify(settings()))
       if (cssVar('--editor-font-size') !== '14px') throw new Error('Status bar font size CSS variable did not update: ' + cssVar('--editor-font-size'))
       const themeButton = [...document.querySelectorAll('.statusbar .status-btn')].filter(visible)
-        .find((button) => /Morandi|Warm|Codex Custom|暖|莫兰迪/.test(textOf(button)))
+        .find((button) => /Warm|Pure|Azure|Jade|Espresso|Indigo|Violet|Obsidian|Codex Custom|暖纸|极简|晴空|抹茶|深夜|极夜|午夜|黑曜/.test(textOf(button)))
       if (!themeButton) throw new Error('Missing status bar theme button')
       themeButton.click()
       await sleep(260)
-      const statusRose = [...document.querySelectorAll('.theme-menu .block-menu-item')].filter(visible)
-        .find((button) => /Morandi Rose|豆沙/.test(textOf(button)))
-      if (!statusRose) throw new Error('Missing status bar Morandi Rose option')
-      statusRose.click()
+      const statusAzure = [...document.querySelectorAll('.theme-menu .block-menu-item')].filter(visible)
+        .find((button) => /Coastal Azure|晴空青蓝/.test(textOf(button)))
+      if (!statusAzure) throw new Error('Missing status bar Coastal Azure option')
+      statusAzure.click()
       await sleep(360)
-      if (!document.body.classList.contains('theme-morandi-rose') || document.body.classList.contains('hm-has-custom-theme')) {
+      if (!document.body.classList.contains('theme-azure') || document.body.classList.contains('hm-has-custom-theme')) {
         throw new Error('Status bar theme did not switch away from custom theme: ' + document.body.className)
       }
       const langButton = [...document.querySelectorAll('.statusbar .status-btn')].filter(visible)

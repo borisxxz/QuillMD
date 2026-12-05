@@ -3,6 +3,8 @@
 // the image-host upload command. Kept small and self-contained so the Settings
 // modal and App can share one source of truth.
 
+import { resolveThemeId } from './themes.js'
+
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
 // Page-width slider bounds (px). 'full' (a preset, not a slider value) fills the
@@ -258,7 +260,17 @@ export const DEFAULT_SETTINGS = {
   tableAutoWrap: false,
   // Strict offline mode. Main also persists this in userData/offline-mode.json
   // so startup update checks / automatic sync know it before the renderer mounts.
-  offlineMode: false
+  offlineMode: false,
+  // Word-style top formatting ribbon, paper page view, ruler, and page header/footer.
+  showFormatToolbar: true,
+  pageView: false,
+  pageSize: 'A4',
+  pageMarginLeftMm: 22,
+  pageMarginRightMm: 22,
+  firstLineIndentEm: 0,
+  showRuler: false,
+  pageHeaderText: '',
+  pageFooterText: ''
 }
 
 function normalizeWidth(w) {
@@ -269,9 +281,7 @@ function normalizeWidth(w) {
 }
 
 function normalizeThemeId(value, fallback) {
-  return typeof value === 'string' && ['light', 'dark', 'morandi', 'morandi-rose', 'morandi-blue', 'morandi-dark'].includes(value)
-    ? value
-    : fallback
+  return resolveThemeId(value, fallback)
 }
 
 function normalizeFontSize(s) {
@@ -347,6 +357,15 @@ export function loadSettings() {
       readingMode: raw.readingMode === true,
       tableAutoWrap: raw.tableAutoWrap === true,
       offlineMode: raw.offlineMode === true,
+      showFormatToolbar: raw.showFormatToolbar !== false,
+      pageView: raw.pageView === true,
+      pageSize: ['A4', 'Letter', 'B5'].includes(raw.pageSize) ? raw.pageSize : 'A4',
+      pageMarginLeftMm: normalizeInRange(raw.pageMarginLeftMm, 8, 60, 22),
+      pageMarginRightMm: normalizeInRange(raw.pageMarginRightMm, 8, 60, 22),
+      firstLineIndentEm: normalizeInRange(raw.firstLineIndentEm, 0, 4, 0),
+      showRuler: raw.showRuler === true,
+      pageHeaderText: typeof raw.pageHeaderText === 'string' ? raw.pageHeaderText.slice(0, 200) : '',
+      pageFooterText: typeof raw.pageFooterText === 'string' ? raw.pageFooterText.slice(0, 200) : '',
       lastPdfDensityPreset: ['comfort', 'standard', 'compact'].includes(raw.lastPdfDensityPreset)
         ? raw.lastPdfDensityPreset
         : 'standard'
@@ -439,4 +458,29 @@ export function applyTableAutoWrap(enabled) {
 // hardbreaks remain untouched.
 export function applySoftBreakDisplay(enabled) {
   document.body.classList.toggle('hm-preserve-soft-breaks', enabled !== false)
+}
+
+const PAPER_DIMS_PX = {
+  A4: { w: 794, h: 1123, mm: 210 },
+  Letter: { w: 816, h: 1056, mm: 216 },
+  B5: { w: 665, h: 945, mm: 176 }
+}
+
+export function applyWordLayoutSettings(settings) {
+  const root = document.documentElement
+  const pageView = settings?.pageView === true
+  const dims = PAPER_DIMS_PX[settings?.pageSize] || PAPER_DIMS_PX.A4
+  const pxPerMm = dims.w / dims.mm
+  const ml = Math.max(8, Math.min(60, Number(settings?.pageMarginLeftMm ?? 22)))
+  const mr = Math.max(8, Math.min(60, Number(settings?.pageMarginRightMm ?? 22)))
+  const indent = Math.max(0, Math.min(4, Number(settings?.firstLineIndentEm ?? 0)))
+
+  document.body.classList.toggle('qm-page-view', pageView)
+  root.style.setProperty('--qm-paper-w', `${dims.w}px`)
+  root.style.setProperty('--qm-paper-h', `${dims.h}px`)
+  root.style.setProperty('--qm-page-pl', `${Math.round(ml * pxPerMm)}px`)
+  root.style.setProperty('--qm-page-pr', `${Math.round(mr * pxPerMm)}px`)
+  root.style.setProperty('--qm-first-line-indent', `${indent}em`)
+  if (indent > 0) document.body.setAttribute('data-qm-indent', '1')
+  else document.body.removeAttribute('data-qm-indent')
 }

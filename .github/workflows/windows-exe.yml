@@ -8,7 +8,7 @@ on:
       ref:
         description: 'Branch or commit to build'
         required: true
-        default: 'fix/rs-41-rich-source-divergence'
+        default: 'main'
         type: string
 
 permissions:
@@ -36,8 +36,27 @@ jobs:
       - name: Build bundles
         run: npm run build
 
+      - name: Patch NSIS System.dll (Win11 26300 crash fix)
+        run: node scripts/ci/patch-nsis-system-plugin.mjs
+
+      - name: Patch NSIS multiUser.nsh known-folder lookup
+        run: node scripts/ci/patch-nsis-multiuser.mjs
+
       - name: Build Windows NSIS installer
         run: npx electron-builder --win nsis --publish never
+
+      - name: Normalize latest.yml SHA-512 to lowercase hex
+        run: node scripts/ci/normalize-latest-yml-sha512.mjs dist
+
+      - name: Smoke test Windows NSIS installer GUI
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem -Path dist -Filter 'QuillMD-Setup-*.exe' -File | Select-Object -First 1
+          if (-not $exe) {
+            Write-Error 'No Windows NSIS Setup EXE found for smoke test.'
+            exit 1
+          }
+          & scripts/ci/smoke-nsis-installer.ps1 -Installer $exe.FullName
 
       - name: Verify EXE artifact
         shell: pwsh

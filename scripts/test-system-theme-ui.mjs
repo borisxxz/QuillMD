@@ -51,8 +51,8 @@ async function main() {
         setter.call(select, value)
         select.dispatchEvent(new Event('change', { bubbles: true }))
       }
-      setSelect('Light mode theme', 'morandi')
-      setSelect('Dark mode theme', 'morandi-dark')
+      setSelect('Light mode theme', 'matcha')
+      setSelect('Dark mode theme', 'nord')
       await sleep(250)
 
       const settings = JSON.parse(localStorage.getItem('horsemd.settings.v1') || '{}')
@@ -60,41 +60,47 @@ async function main() {
         enabled: settings.themeMode === 'system',
         light: settings.systemLightTheme,
         dark: settings.systemDarkTheme,
-        body: document.body.className
+        hasLightBase: document.body.classList.contains('light'),
+        hasLightTheme: document.body.classList.contains('theme-matcha')
       }
     })()`)
     assert.deepEqual(ready, {
       enabled: true,
-      light: 'morandi',
-      dark: 'morandi-dark',
-      body: 'light theme-morandi'
+      light: 'matcha',
+      dark: 'nord',
+      hasLightBase: true,
+      hasLightTheme: true
     }, `system theme settings did not apply in light mode: ${JSON.stringify(ready)}`)
 
     await setScheme(app, 'dark')
     const dark = await app.evaluate(`(() => ({
-      body: document.body.className,
+      hasDarkBase: document.body.classList.contains('dark'),
+      hasDarkTheme: document.body.classList.contains('theme-nord'),
       mode: JSON.parse(localStorage.getItem('horsemd.settings.v1') || '{}').themeMode
     }))()`)
-    assert.equal(dark.body, 'dark theme-morandi-dark', `dark OS preference did not apply selected dark theme: ${JSON.stringify(dark)}`)
-    assert.equal(dark.mode, 'system', 'system theme mode did not persist')
+    assert.deepEqual(dark, { hasDarkBase: true, hasDarkTheme: true, mode: 'system' }, `dark OS preference did not apply selected dark theme: ${JSON.stringify(dark)}`)
 
     await setScheme(app, 'light')
-    const light = await app.evaluate(`(() => document.body.className)()`)
-    assert.equal(light, 'light theme-morandi', `light OS preference did not restore selected light theme: ${light}`)
+    const light = await app.evaluate(`(() => ({
+      hasLightBase: document.body.classList.contains('light'),
+      hasLightTheme: document.body.classList.contains('theme-matcha')
+    }))()`)
+    assert.deepEqual(light, { hasLightBase: true, hasLightTheme: true }, `light OS preference did not restore selected light theme: ${JSON.stringify(light)}`)
 
     const manual = await app.evaluate(`(async () => {
       const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
       const button = [...document.querySelectorAll('button')]
-        .find((node) => node.offsetParent !== null && /Warm Dark/.test(node.textContent || ''))
+        .find((node) => node.offsetParent !== null && /Warm Espresso/.test(node.textContent || ''))
       if (!button) throw new Error('Missing manual theme swatch')
       button.click()
       await sleep(250)
       return {
-        body: document.body.className,
+        hasDarkBase: document.body.classList.contains('dark'),
+        hasNoPaletteClass: ![...document.body.classList].some((c) => c.startsWith('theme-')),
         mode: JSON.parse(localStorage.getItem('horsemd.settings.v1') || '{}').themeMode
       }
     })()`)
-    assert.deepEqual(manual, { body: 'dark', mode: 'manual' }, `manual theme did not leave system mode: ${JSON.stringify(manual)}`)
+    assert.deepEqual(manual, { hasDarkBase: true, hasNoPaletteClass: true, mode: 'manual' }, `manual theme did not leave system mode: ${JSON.stringify(manual)}`)
 
     console.log('PASS system theme UI: configured light/dark themes follow media changes and manual selection exits system mode')
   } finally {

@@ -17,7 +17,7 @@ description: QuillMD 价格、隐私、平台、格式兼容和功能范围常�
 
 ## 支持哪些平台
 
-桌面 `v0.13.29` 提供 Windows x64、macOS Apple Silicon、macOS Intel 和 Linux amd64 安装包；Android 公开 APK 当前仍为 `v0.12.10`。iOS 需要 Xcode 开发安装。Linux 用户应从官方 Release 下载经过 Ubuntu Runner 校验的 `.deb`。
+桌面 `v0.0.1` 提供 Windows x64（安装版与便携 zip）、macOS Apple Silicon、macOS Intel 和 Linux amd64（`.deb` 与 Arch `.pkg.tar.xz`）安装包。iOS 需要 Xcode 开发安装。Linux 用户应从官方 Release 下载经过 CI 校验的安装包。
 
 ## 能直接替代 Typora 吗
 

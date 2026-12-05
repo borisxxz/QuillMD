@@ -1,7 +1,7 @@
 # Windows 安装 / 更新 / 发布 SOP
 
 适用：QuillMD Windows 安装器、应用内更新、便携包和 CNB 发布。  
-最近验证：2026-11-08，QuillMD `0.0.3`，Windows 11 `10.0.26300.x`。
+最近验证：2026-11-08，QuillMD `0.0.1`（自 `0.0.3` 排查沉淀并归零重置），Windows 11 `10.0.26300.x`。
 
 > 原则：先确认“文件本身是否正确”，再确认“运行环境是否拦截”，最后才改安装包。
 > 不要用“删除 TEMP / 重装系统 / 关闭安全软件”作为第一反应。
@@ -21,20 +21,18 @@
 在 Windows PowerShell：
 
 ```powershell
-Get-FileHash .\QuillMD-Setup-0.0.3.exe -Algorithm SHA256
-Get-FileHash .\QuillMD-Setup-0.0.3.exe -Algorithm SHA512
+Get-FileHash .\QuillMD-Setup-0.0.1.exe -Algorithm SHA256
+Get-FileHash .\QuillMD-Setup-0.0.1.exe -Algorithm SHA512
 ```
 
 CNB/GitHub Release 的 `latest.yml` 里同时有 `sha512` 和 `size`。确认：
 
 - 文件大小一致；
-- `latest.yml` 的 `sha512` 是 **Base64**，而 `Get-FileHash -Algorithm SHA512` 默认输出
-  的是十六进制；不要把两者直接字符串比较。可以先用 C#/Node 把字节转成 Base64，
-  或只把 `latest.yml` 当成权威值并用安装器实际下载校验；
+- 发布流水线在上传前会执行 `scripts/ci/normalize-latest-yml-sha512.mjs`，把 `latest*.yml` 的 `sha512` 统一重写为 **128 位小写十六进制（hex）**，可直接与 `(Get-FileHash -Algorithm SHA512).Hash.ToLower()` 对比；客户端 `normalizeSha512()` 同时兼容 hex 与旧版 Base64；
 - 7-Zip 能完整测试：
 
 ```powershell
-7z t .\QuillMD-Setup-0.0.3.exe
+7z t .\QuillMD-Setup-0.0.1.exe
 ```
 
 安装器内 `$PLUGINSDIR\System.dll` 应为 **NSIS 3.13 版本**，SHA-256：
@@ -376,9 +374,9 @@ cd dist
 发布链：
 
 1. `.github/workflows/release.yml`：矩阵构建 Windows/macOS/Linux；
-2. Windows 打包前运行 `node scripts/ci/patch-nsis-system-plugin.mjs`；
-3. Windows 产物包含 NSIS 安装器、blockmap、`latest.yml` 和 portable zip；
-4. `scripts/ci/sync-cnb-release.mjs` 把 GitHub Release 资产同步到 CNB；
+2. Windows 打包前运行 `node scripts/ci/patch-nsis-system-plugin.mjs` 与 `node scripts/ci/patch-nsis-multiuser.mjs`；
+3. 打包后运行 `node scripts/ci/normalize-latest-yml-sha512.mjs dist`，Windows 产物包含 NSIS 安装器、blockmap、`latest.yml` 和 portable zip，并执行 `smoke-nsis-installer.ps1` 首窗冒烟测试；
+4. `scripts/ci/sync-cnb-release.mjs` 先以 draft 将 GitHub Release 资产镜像到 CNB，校验全部大小与数量一致后再公开；
 5. 应用更新源固定为 CNB，不使用 GitHub API。
 
 踩坑记录：

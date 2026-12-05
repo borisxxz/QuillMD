@@ -1,0 +1,628 @@
+/* ============================================================================
+   QuillMD — 8 High-Contrast Distinct Themes (4 Light + 4 Dark) & UI Polish
+   Loaded after app.css so base layout tokens stay intact, and before any
+   runtime custom-theme / user-snippet <style> elements pinned at <head> tail.
+   ============================================================================ */
+
+/* -------- Light 1: Warm Amber (暖纸琥珀 — classic bookish cream & terracotta) -------- */
+body.light {
+  --bg: #eae2d5;
+  --bg-elevated: #fbf7ef;
+  --bg-sidebar: #e4dbc9;
+  --bg-editor: #fdf9f1;
+  --bg-activity: #d5cab6;
+  --activity-icon: #4e4235;
+  --activity-icon-active: #9a400f;
+  --activity-hover: rgba(78, 66, 53, 0.12);
+
+  --text: #2c2319;
+  --text-strong: #140e08;
+  --muted: #645646;
+  --icon: #5c4e3f;
+  --faint: #928473;
+
+  --border: #cec2ae;
+  --border-soft: #e2d8c7;
+  --hover: #dcd1be;
+  --active: #cfc2ac;
+  --hover-elevated: #f3ecdf;
+
+  --accent: #c85d1f;
+  --accent-strong: #9c420e;
+  --accent-soft: rgba(200, 93, 31, 0.14);
+  --accent-glow: rgba(200, 93, 31, 0.28);
+
+  --code-bg: #f3ece0;
+  --code-border: #dfd4c2;
+  --code-block-bg: #26201c;
+  --code-block-border: rgba(44, 35, 25, 0.22);
+
+  --danger: #c43232;
+  --success: #2f7d44;
+
+  --popover-bg: #fffdf8;
+  --popover-hover: #f2eadc;
+  --popover-selected: #fae8dc;
+  --surface-border: #c1b39d;
+  --surface-shadow:
+    0 16px 40px rgba(48, 34, 18, 0.16),
+    0 2px 6px rgba(48, 34, 18, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.85) inset;
+  --page-canvas-bg: #e2d9c9;
+  --page-sheet-shadow: 0 6px 28px rgba(44, 31, 16, 0.14), 0 1px 3px rgba(44, 31, 16, 0.08);
+}
+
+/* -------- Light 2: Pure Studio (极简纯白 — crisp white & royal blue) -------- */
+body.light.theme-pure {
+  --bg: #eef2f6;
+  --bg-elevated: #ffffff;
+  --bg-sidebar: #f3f6fa;
+  --bg-editor: #ffffff;
+  --bg-activity: #e4eaf2;
+  --activity-icon: #475569;
+  --activity-icon-active: #1d4ed8;
+  --activity-hover: rgba(37, 99, 235, 0.1);
+
+  --text: #1e293b;
+  --text-strong: #020617;
+  --muted: #526071;
+  --icon: #475569;
+  --faint: #94a3b8;
+
+  --border: #cbd5e1;
+  --border-soft: #e2e8f0;
+  --hover: #e2e8f0;
+  --active: #d5dfec;
+  --hover-elevated: #f1f5f9;
+
+  --accent: #2563eb;
+  --accent-strong: #1d4ed8;
+  --accent-soft: rgba(37, 99, 235, 0.11);
+  --accent-glow: rgba(37, 99, 235, 0.28);
+
+  --code-bg: #f1f5f9;
+  --code-border: #e2e8f0;
+  --code-block-bg: #0f172a;
+  --code-block-border: rgba(15, 23, 42, 0.18);
+
+  --danger: #dc2626;
+  --success: #16a34a;
+
+  --popover-bg: #ffffff;
+  --popover-hover: #f1f5f9;
+  --popover-selected: #dbeafe;
+  --surface-border: #cbd5e1;
+  --surface-shadow:
+    0 18px 42px rgba(15, 23, 42, 0.12),
+    0 2px 6px rgba(15, 23, 42, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.9) inset;
+  --page-canvas-bg: #e5ebf2;
+  --page-sheet-shadow: 0 6px 26px rgba(15, 23, 42, 0.1), 0 1px 3px rgba(15, 23, 42, 0.06);
+}
+
+/* -------- Light 3: Coastal Azure (晴空青蓝 — crisp sky canvas + deep navy rail) -------- */
+body.light.theme-azure {
+  --bg: #d9eaf7;
+  --bg-elevated: #f4faff;
+  --bg-sidebar: #cfe4f5;
+  --bg-editor: #f4faff;
+  --bg-activity: #173454;
+  --activity-icon: #c3dcf2;
+  --activity-icon-active: #ffffff;
+  --activity-hover: rgba(255, 255, 255, 0.14);
+
+  --text: #102a43;
+  --text-strong: #061829;
+  --muted: #3e607c;
+  --icon: #2d5374;
+  --faint: #6f92ad;
+
+  --border: #9ec2df;
+  --border-soft: #c2dcef;
+  --hover: #bfd9ee;
+  --active: #adcce6;
+  --hover-elevated: #e5f2fc;
+
+  --accent: #0284c7;
+  --accent-strong: #0369a1;
+  --accent-soft: rgba(2, 132, 199, 0.15);
+  --accent-glow: rgba(2, 132, 199, 0.32);
+
+  --code-bg: #e3f1fb;
+  --code-border: #b8d7ee;
+  --code-block-bg: #0c2238;
+  --code-block-border: rgba(12, 34, 56, 0.25);
+
+  --danger: #d9384a;
+  --success: #0d9488;
+
+  --popover-bg: #fafdff;
+  --popover-hover: #e2f1fc;
+  --popover-selected: #cce8fb;
+  --surface-border: #8eb7d9;
+  --surface-shadow:
+    0 18px 42px rgba(16, 42, 67, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.85) inset;
+  --page-canvas-bg: #cbe1f2;
+  --page-sheet-shadow: 0 6px 26px rgba(16, 42, 67, 0.14), 0 1px 3px rgba(16, 42, 67, 0.08);
+}
+
+/* -------- Light 4: Botanical Jade (林间抹茶 — eye-care mint jade + pine rail) -------- */
+body.light.theme-matcha {
+  --bg: #d7e7da;
+  --bg-elevated: #f3faf4;
+  --bg-sidebar: #cde0d1;
+  --bg-editor: #f4faf5;
+  --bg-activity: #183626;
+  --activity-icon: #b8dbc6;
+  --activity-icon-active: #ffffff;
+  --activity-hover: rgba(255, 255, 255, 0.14);
+
+  --text: #163022;
+  --text-strong: #081c11;
+  --muted: #3f6650;
+  --icon: #2d553f;
+  --faint: #6c907b;
+
+  --border: #9fc2a8;
+  --border-soft: #c1dbc7;
+  --hover: #bed8c4;
+  --active: #abccb3;
+  --hover-elevated: #e4f2e7;
+
+  --accent: #15803d;
+  --accent-strong: #166534;
+  --accent-soft: rgba(21, 128, 61, 0.14);
+  --accent-glow: rgba(21, 128, 61, 0.3);
+
+  --code-bg: #e2f0e5;
+  --code-border: #b9d6c0;
+  --code-block-bg: #0f2419;
+  --code-block-border: rgba(15, 36, 25, 0.25);
+
+  --danger: #c93b3b;
+  --success: #15803d;
+
+  --popover-bg: #f9fdf9;
+  --popover-hover: #e1f0e4;
+  --popover-selected: #cce9d4;
+  --surface-border: #8eb599;
+  --surface-shadow:
+    0 18px 42px rgba(20, 48, 32, 0.17),
+    0 1px 0 rgba(255, 255, 255, 0.85) inset;
+  --page-canvas-bg: #c9decb;
+  --page-sheet-shadow: 0 6px 26px rgba(20, 48, 32, 0.14), 0 1px 3px rgba(20, 48, 32, 0.08);
+}
+
+/* -------- Dark 1: Warm Espresso (深夜暖炭 — roasted charcoal & golden amber) -------- */
+body.dark {
+  --bg: #17120e;
+  --bg-elevated: #261f19;
+  --bg-sidebar: #1c1611;
+  --bg-editor: #211b16;
+  --bg-activity: #110d0a;
+  --activity-icon: #a49483;
+  --activity-icon-active: #fbbf24;
+  --activity-hover: rgba(251, 191, 36, 0.12);
+
+  --text: #dfd5c7;
+  --text-strong: #fbf4e9;
+  --muted: #9a8d7e;
+  --icon: #b5a695;
+  --faint: #6c6155;
+
+  --border: #3f362c;
+  --border-soft: #312922;
+  --hover: #302820;
+  --active: #3e342a;
+  --hover-elevated: #342b23;
+
+  --accent: #f59e0b;
+  --accent-strong: #fbbf24;
+  --accent-soft: rgba(245, 158, 11, 0.17);
+  --accent-glow: rgba(245, 158, 11, 0.34);
+
+  --code-bg: #2b241d;
+  --code-border: #43392e;
+  --code-block-bg: #120e0b;
+  --code-block-border: rgba(255, 255, 255, 0.08);
+
+  --danger: #f87171;
+  --success: #6ee7b7;
+
+  --popover-bg: #2a221b;
+  --popover-hover: #392f26;
+  --popover-selected: #4a371c;
+  --surface-border: #55483a;
+  --surface-shadow:
+    0 20px 48px rgba(0, 0, 0, 0.56),
+    0 1px 0 rgba(255, 255, 255, 0.07) inset;
+  --page-canvas-bg: #14100c;
+  --page-sheet-shadow: 0 10px 36px rgba(0, 0, 0, 0.55);
+}
+
+/* -------- Dark 2: Arctic Indigo (极夜靛蓝 — Tokyo/Slate navy & electric sky) -------- */
+body.dark.theme-nord {
+  --bg: #0b1220;
+  --bg-elevated: #172338;
+  --bg-sidebar: #111b2e;
+  --bg-editor: #0f172a;
+  --bg-activity: #080d18;
+  --activity-icon: #8ea6c8;
+  --activity-icon-active: #38bdf8;
+  --activity-hover: rgba(56, 189, 248, 0.14);
+
+  --text: #d7e2f0;
+  --text-strong: #f8fafc;
+  --muted: #8297b5;
+  --icon: #9cb3d1;
+  --faint: #526682;
+
+  --border: #263651;
+  --border-soft: #1b2840;
+  --hover: #1c2a42;
+  --active: #253858;
+  --hover-elevated: #20304c;
+
+  --accent: #38bdf8;
+  --accent-strong: #7dd3fc;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-glow: rgba(56, 189, 248, 0.34);
+
+  --code-bg: #162238;
+  --code-border: #273957;
+  --code-block-bg: #070d19;
+  --code-block-border: rgba(56, 189, 248, 0.14);
+
+  --danger: #fb7185;
+  --success: #34d399;
+
+  --popover-bg: #18253b;
+  --popover-hover: #223452;
+  --popover-selected: #173a58;
+  --surface-border: #334a6e;
+  --surface-shadow:
+    0 20px 50px rgba(2, 6, 23, 0.68),
+    0 1px 0 rgba(125, 211, 252, 0.08) inset;
+  --page-canvas-bg: #070c16;
+  --page-sheet-shadow: 0 12px 38px rgba(0, 0, 0, 0.65);
+}
+
+/* -------- Dark 3: Midnight Violet (午夜紫韵 — deep plum nebula & luminous lavender) -------- */
+body.dark.theme-violet {
+  --bg: #110b1c;
+  --bg-elevated: #211735;
+  --bg-sidebar: #181028;
+  --bg-editor: #140e22;
+  --bg-activity: #0b0713;
+  --activity-icon: #a997c9;
+  --activity-icon-active: #d8b4fe;
+  --activity-hover: rgba(192, 132, 252, 0.14);
+
+  --text: #e2d9f3;
+  --text-strong: #f8f5ff;
+  --muted: #9886b8;
+  --icon: #b4a3d4;
+  --faint: #645382;
+
+  --border: #372756;
+  --border-soft: #291c42;
+  --hover: #291c42;
+  --active: #372657;
+  --hover-elevated: #2e204a;
+
+  --accent: #c084fc;
+  --accent-strong: #d8b4fe;
+  --accent-soft: rgba(192, 132, 252, 0.18);
+  --accent-glow: rgba(192, 132, 252, 0.36);
+
+  --code-bg: #201633;
+  --code-border: #382757;
+  --code-block-bg: #0c0716;
+  --code-block-border: rgba(192, 132, 252, 0.16);
+
+  --danger: #fb7185;
+  --success: #4ade80;
+
+  --popover-bg: #231839;
+  --popover-hover: #31234e;
+  --popover-selected: #3f2766;
+  --surface-border: #4e3978;
+  --surface-shadow:
+    0 20px 50px rgba(6, 2, 16, 0.7),
+    0 1px 0 rgba(216, 180, 254, 0.08) inset;
+  --page-canvas-bg: #0c0815;
+  --page-sheet-shadow: 0 12px 38px rgba(0, 0, 0, 0.65);
+}
+
+/* -------- Dark 4: Obsidian Emerald (黑曜翠绿 — ink forest black & emerald mint) -------- */
+body.dark.theme-obsidian {
+  --bg: #07100c;
+  --bg-elevated: #11221b;
+  --bg-sidebar: #0c1914;
+  --bg-editor: #09130f;
+  --bg-activity: #050b08;
+  --activity-icon: #82b29d;
+  --activity-icon-active: #34d399;
+  --activity-hover: rgba(16, 185, 129, 0.15);
+
+  --text: #cce7db;
+  --text-strong: #ecfdf5;
+  --muted: #769f8d;
+  --icon: #92bba9;
+  --faint: #46695a;
+
+  --border: #1e3b2f;
+  --border-soft: #142a21;
+  --hover: #152b22;
+  --active: #1d3c2f;
+  --hover-elevated: #183227;
+
+  --accent: #10b981;
+  --accent-strong: #34d399;
+  --accent-soft: rgba(16, 185, 129, 0.18);
+  --accent-glow: rgba(16, 185, 129, 0.35);
+
+  --code-bg: #10201a;
+  --code-border: #1f3d31;
+  --code-block-bg: #040907;
+  --code-block-border: rgba(16, 185, 129, 0.16);
+
+  --danger: #f87171;
+  --success: #34d399;
+
+  --popover-bg: #12251d;
+  --popover-hover: #1b362b;
+  --popover-selected: #114030;
+  --surface-border: #2a5241;
+  --surface-shadow:
+    0 20px 50px rgba(0, 0, 0, 0.72),
+    0 1px 0 rgba(52, 211, 153, 0.08) inset;
+  --page-canvas-bg: #050a08;
+  --page-sheet-shadow: 0 12px 38px rgba(0, 0, 0, 0.68);
+}
+
+/* ============================================================================
+   Overall Chrome & Micro-Interaction Polish
+   ============================================================================ */
+
+/* Local crisp font fallback without blocking network @import */
+:root {
+  --font-ui: 'Segoe UI Variable', 'Segoe UI', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --font-read: 'Georgia', 'Source Han Serif SC', 'Noto Serif SC', 'Songti SC', 'SimSun', serif;
+  --font-write: 'Segoe UI Variable Text', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB',
+    'Source Han Sans SC', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
+}
+
+/* Smooth theme transition without fighting layout/drag interactions */
+body {
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+
+/* Activity bar respects contrast-tuned dark rails (Azure & Matcha) */
+.activity-bar .activity-item,
+.activity-bar .icon-btn {
+  color: var(--activity-icon, var(--icon));
+  transition: background-color 0.14s ease, color 0.14s ease, transform 0.12s ease;
+}
+.activity-bar .activity-item:hover,
+.activity-bar .icon-btn:hover {
+  background: var(--activity-hover, var(--hover));
+  color: var(--activity-icon-active, var(--text-strong));
+}
+.activity-bar .activity-item.active {
+  color: var(--activity-icon-active, var(--accent-strong));
+  background: var(--activity-hover, var(--accent-soft));
+  position: relative;
+}
+.activity-bar .activity-item.active::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 20%;
+  bottom: 20%;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--accent);
+}
+body.light.theme-azure .activity-bar .activity-item.active::before,
+body.light.theme-matcha .activity-bar .activity-item.active::before {
+  background: var(--activity-icon-active, #ffffff);
+}
+body.light.theme-azure .activity-bar .activity-logo,
+body.light.theme-matcha .activity-bar .activity-logo {
+  opacity: 0.96;
+}
+
+/* Refined active tab pill accent bar */
+.tab.active {
+  box-shadow: inset 0 -2px 0 var(--accent);
+  font-weight: 600;
+}
+
+/* Subtler, cleaner custom scrollbars matching active theme */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--accent) 55%, var(--muted));
+  background-clip: content-box;
+}
+
+/* Tri-tone miniature theme preview swatches in StatusBar */
+.theme-swatch-tri {
+  display: inline-flex;
+  align-items: stretch;
+  width: 24px;
+  height: 13px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(128, 128, 128, 0.32);
+  flex: 0 0 auto;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.theme-swatch-tri > i {
+  display: block;
+  font-style: normal;
+}
+.theme-swatch-tri > i:nth-child(1) { width: 32%; }
+.theme-swatch-tri > i:nth-child(2) { width: 42%; }
+.theme-swatch-tri > i:nth-child(3) { width: 26%; }
+
+.theme-menu {
+  min-width: 196px;
+}
+.theme-menu-group-label {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--faint);
+  padding: 6px 10px 3px;
+}
+.theme-menu-sep {
+  height: 1px;
+  background: var(--border-soft);
+  margin: 4px 6px;
+}
+
+/* Settings page: rich miniature app-card theme picker */
+.settings-theme-group-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 12px 0 6px;
+  letter-spacing: 0.02em;
+}
+.settings-theme-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+  gap: 10px;
+}
+.settings-theme-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  gap: 7px;
+  padding: 8px;
+  border-radius: 10px;
+  border: 1.5px solid var(--border-soft);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+  transition: transform 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+.settings-theme-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--border);
+  box-shadow: var(--shadow-sm);
+}
+.settings-theme-card.active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow-sm);
+}
+.settings-theme-mini {
+  width: 100%;
+  height: 54px;
+  flex: 0 0 auto;
+  box-sizing: border-box;
+  border-radius: 6px;
+  overflow: hidden;
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  border: 1px solid rgba(128, 128, 128, 0.24);
+}
+.settings-theme-mini-rail {
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 6px;
+}
+.settings-theme-mini-rail span {
+  display: block;
+  height: 3.5px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.38);
+}
+.settings-theme-mini-rail.is-light-rail span {
+  background: rgba(0, 0, 0, 0.2);
+}
+.settings-theme-mini-canvas {
+  min-width: 0;
+  height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 10px 10px;
+}
+.settings-theme-mini-title {
+  height: 6px;
+  width: 58%;
+  border-radius: 3px;
+}
+.settings-theme-mini-line {
+  height: 3.5px;
+  width: 88%;
+  border-radius: 2px;
+  opacity: 0.28;
+}
+.settings-theme-mini-line.short {
+  width: 64%;
+}
+.settings-theme-card-meta {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 500;
+}
+.settings-theme-card.active .settings-theme-card-meta {
+  color: var(--accent-strong);
+  font-weight: 600;
+}
+.settings-theme-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+  border: 1px solid rgba(128, 128, 128, 0.3);
+}
+
+/* Distinct blockquote & heading link warmth per theme */
+.ProseMirror blockquote {
+  border-left-color: var(--accent);
+  background: color-mix(in srgb, var(--accent-soft) 36%, transparent);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+.ProseMirror a {
+  color: var(--accent-strong);
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 3px;
+}
+.ProseMirror a:hover {
+  text-decoration-color: var(--accent-strong);
+}
+
+/* Status bar micro-polish */
+.statusbar {
+  border-top: 1px solid var(--border-soft);
+}

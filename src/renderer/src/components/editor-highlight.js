@@ -15,7 +15,7 @@ import { toggleMark } from '@milkdown/prose/commands'
 import { $command, $inputRule, $markAttr, $markSchema, $remark, $useKeymap } from '@milkdown/utils'
 import { findAndReplace } from 'mdast-util-find-and-replace'
 
-export const HIGHLIGHT_COLORS = ['yellow', 'red', 'blue']
+export const HIGHLIGHT_COLORS = ['yellow', 'green', 'blue', 'pink', 'purple', 'orange', 'red', 'gray']
 
 export const highlightAttr = $markAttr('highlight')
 
@@ -35,7 +35,7 @@ export const highlightSchema = $markSchema('highlight', (ctx) => ({
   // Pasted <mark class="hm-hl-…"> becomes a highlight mark of that color.
   parseDOM: [
     {
-      tag: 'mark.hm-highlight, mark.hm-hl-yellow, mark.hm-hl-red, mark.hm-hl-blue',
+      tag: 'mark.hm-highlight, ' + HIGHLIGHT_COLORS.map((c) => `mark.hm-hl-${c}`).join(', '),
       getAttrs: (dom) => ({ color: colorFromClass(dom.className) })
     }
   ],
@@ -72,7 +72,7 @@ function colorFromClass(cls) {
 }
 
 // Parse a complete `<mark class="hm-hl-COLOR">…</mark>` fragment into {color,text}.
-const MARK_HTML_RE = /^<mark\s+class="hm-hl-(yellow|red|blue)"\s*>([\s\S]*?)<\/mark>$/
+const MARK_HTML_RE = /^<mark\s+class="hm-hl-(yellow|green|blue|pink|purple|orange|red|gray)"\s*>([\s\S]*?)<\/mark>$/
 
 // Parse direction (remark): `==text==` in a text node → highlight node, and a
 // balanced inline-HTML `<mark class="hm-hl-…">text</mark>` → highlight node.
@@ -196,10 +196,42 @@ export function applyHighlightInView(view, color) {
     const has = stored.some((m) => m.type === type && m.attrs.color === color)
     tr = tr.setStoredMarks(has ? stored.filter((m) => m !== mark && !(m.type === type && m.attrs.color === color)) : [...stored, mark])
   } else {
-    // If the whole range is already this color, remove it (toggle off); else replace.
-    const allThis = view.state.doc.rangeHasMark(from, to, mark)
+    // Trim leading/trailing horizontal spaces when adding highlight so Windows
+    // double-click word selection ("word ") highlights only "word", matching
+    // `==text==` syntax constraints and strict highlight source-sync validation.
+    let addFrom = from
+    let addTo = to
+    const segs = []
+    view.state.doc.nodesBetween(from, to, (node, pos) => {
+      if (!node.isText) return
+      const s = Math.max(from, pos)
+      const e = Math.min(to, pos + node.nodeSize)
+      if (s < e) segs.push({ s, e, text: node.text.slice(s - pos, e - pos) })
+    })
+    for (const seg of segs) {
+      const lead = /^[ \t]*/.exec(seg.text)[0].length
+      if (lead < seg.text.length) {
+        addFrom = seg.s + lead
+        break
+      }
+      addFrom = seg.e
+    }
+    for (let i = segs.length - 1; i >= 0; i -= 1) {
+      const seg = segs[i]
+      const trail = /[ \t]*$/.exec(seg.text)[0].length
+      if (trail < seg.text.length) {
+        addTo = seg.e - trail
+        break
+      }
+      addTo = seg.s
+    }
+    const hasContent = addFrom < addTo
+    const checkFrom = hasContent ? addFrom : from
+    const checkTo = hasContent ? addTo : to
+    // If the content range is already this color, remove it (toggle off); else replace.
+    const allThis = view.state.doc.rangeHasMark(checkFrom, checkTo, mark)
     tr = tr.removeMark(from, to, type)
-    if (!allThis) tr = tr.addMark(from, to, mark)
+    if (!allThis && hasContent) tr = tr.addMark(addFrom, addTo, mark)
   }
   view.dispatch(tr)
   view.focus()

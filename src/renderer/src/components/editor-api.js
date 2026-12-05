@@ -27,6 +27,26 @@ import { settleEditorMarkdown } from '../lib/editor-flush-settle.js'
 import { publishPendingSourceSyncJournalForFlush } from '../lib/source-sync/flush-journal.js'
 import { retiredLegacySourceSyncFailureReason } from '../lib/source-sync/legacy-owner.js'
 import { reconcileUnchangedSourceResult } from '../lib/source-sync/unchanged-source-result.js'
+import {
+  applyFormatBrush,
+  applyHighlightColorInView,
+  applyInlineStylePatchInView,
+  captureFormatBrush,
+  clearFormattingInView,
+  getFormatState,
+  insertCodeBlockInView,
+  insertHrInView,
+  insertImageBlockInView,
+  insertInlineTextInView,
+  insertPageBreakInView,
+  insertTableGridInView,
+  insertTocInView,
+  runHistoryInView,
+  toggleListOrQuoteInView,
+  toggleSubSupInView,
+  toggleUnderlineInView
+} from './editor-word-format.js'
+import { applyBlockStyleInView } from './editor-block-layout.js'
 
 export function createEditorApi({
   viewRef,
@@ -126,6 +146,15 @@ export function createEditorApi({
       // range instead of a stale DOM selection.
       view.focus()
       markUserEdit?.()
+      if (format === 'underline') {
+        return toggleUnderlineInView(view, markUserEdit)
+      }
+      if (format === 'sup' || format === 'sub') {
+        return toggleSubSupInView(view, format, markUserEdit)
+      }
+      if (format === 'clear') {
+        return clearFormattingInView(view, markUserEdit)
+      }
       if (format === 'highlight') {
         applyHighlightInView(view, 'yellow')
         return true
@@ -584,6 +613,32 @@ export function createEditorApi({
     }
   }
 
+  const toggleInlineMark = (format) => {
+    const view = viewRef.current
+    if (!view) return false
+    try {
+      view.focus()
+      markUserEdit?.()
+      if (format === 'underline') return toggleUnderlineInView(view, markUserEdit)
+      if (format === 'sup' || format === 'sub') return toggleSubSupInView(view, format, markUserEdit)
+      if (format === 'clear') return clearFormattingInView(view, markUserEdit)
+      if (format === 'link') {
+        crepe.editor.ctx.get(commandsCtx).call(toggleLinkCommand.key)
+        return true
+      }
+      const mark = {
+        bold: strongSchema,
+        italic: emphasisSchema,
+        strike: strikethroughSchema,
+        code: inlineCodeSchema
+      }[format]
+      if (!mark) return false
+      return toggleMark(mark.type(crepe.editor.ctx))(view.state, (tr) => view.dispatch(tr), view)
+    } catch {
+      return false
+    }
+  }
+
   return {
     setBlock,
     getExportSource: getPdfSource,
@@ -591,6 +646,38 @@ export function createEditorApi({
     getMarkdown,
     toggleHighlight,
     applyTextFormat,
+    toggleInlineMark,
+    applyInlineStyle: (patch) => {
+      const v = viewRef.current
+      if (!v) return false
+      v.focus()
+      return applyInlineStylePatchInView(v, patch, markUserEdit)
+    },
+    applyHighlightColor: (color) => applyHighlightColorInView(viewRef.current, color, markUserEdit),
+    applyBlockStyle: (patch) => {
+      const v = viewRef.current
+      if (!v) return false
+      v.focus()
+      return applyBlockStyleInView(v, patch, markUserEdit)
+    },
+    clearFormatting: () => {
+      const v = viewRef.current
+      if (!v) return false
+      v.focus()
+      return clearFormattingInView(v, markUserEdit)
+    },
+    captureFormatBrush: () => captureFormatBrush(viewRef.current),
+    applyFormatBrush: (brush) => applyFormatBrush(viewRef.current, brush, markUserEdit),
+    runHistory: (dir) => runHistoryInView(viewRef.current, dir, markUserEdit),
+    toggleListOrQuote: (kind) => toggleListOrQuoteInView(viewRef.current, kind, markUserEdit),
+    insertTableGrid: (rows, cols) => insertTableGridInView(viewRef.current, crepe.editor.ctx, rows, cols, markUserEdit),
+    insertPageBreak: () => insertPageBreakInView(viewRef.current, markUserEdit),
+    insertToc: () => insertTocInView(viewRef.current, markUserEdit),
+    insertHr: () => insertHrInView(viewRef.current, markUserEdit),
+    insertCodeBlock: (lang = '', text = '') => insertCodeBlockInView(viewRef.current, lang, text, markUserEdit),
+    insertImageBlock: () => insertImageBlockInView(viewRef.current, markUserEdit),
+    insertInlineText: (text) => insertInlineTextInView(viewRef.current, text, markUserEdit),
+    getFormatState: () => getFormatState(viewRef.current),
     applyReviewMarkup,
     replaceMarkdown,
     flushMarkdown,

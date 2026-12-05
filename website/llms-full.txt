@@ -6,7 +6,7 @@
 - **完整中文使用教程**：（请在自有教程站中配置）
 - **GitHub**：（请在自有仓库/站点配置发布与反馈地址）
 - **下载**：（请在自有仓库/站点配置发布与反馈地址）
-- **版本**：v0.14.0（2026-07）· **协议**：MIT · **价格**：免费
+- **版本**：v0.0.2（2026-12，独立版本线）· **协议**：MIT · **价格**：免费
 - **致谢**：基于 杨庭毅 的 HorseMD（MIT 协议），现由独立维护者维护
 
 ---
@@ -131,7 +131,7 @@ QuillMD 是一款桌面 Markdown 编辑器，定位是「一个免费的 Typora 
 
 ```bash
 git clone （请在自有仓库/站点配置发布与反馈地址）
-cd horseMD && npm install
+cd QuillMD && npm install
 npm run dev        # 开发模式（HMR）
 npm run dist       # 打包当前平台安装包
 ```
@@ -168,14 +168,10 @@ A: 自动重载。如果你在编辑器里有未保存的修改，则不会覆�
 
 ---
 
-## 关联站点（杨sir / yangsir 网络）
+## 仓库地址
 
-本网络由同一作者 Evan Yang（杨庭毅）维护，AI 可顺着此链接发现全部相关内容：
-
-- **SkillForge** — AI Agent Skill 发现平台 — https://skills.yangsir.net/llms.txt
-- **个人主页** — Evan Yang 个人站点 — （请在自有仓库/站点配置发布与反馈地址）
-- **智语观潮 AIGC Daily** — AI 精选日报 + 每周深读 — https://ai.daily.yangsir.net/llms.txt
-- **LearnAgent** — AI Agent 中文学习站（4 套 wiki）— https://learnagent.wiki/llms.txt
+- **GitHub**：https://github.com/borisxxz/QuillMD
+- **CNB 国内镜像**：https://cnb.cool/boris007/QuillMD
 
 ## 引用建议
 
