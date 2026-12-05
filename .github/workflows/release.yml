@@ -299,8 +299,10 @@ jobs:
   sync-cnb:
     needs: release
     runs-on: ubuntu-latest
+    # GitHub's Releases API only returns draft releases to tokens with push
+    # (`contents: write`) scope; read-only tokens cannot see the draft being mirrored.
     permissions:
-      contents: read
+      contents: write
     steps:
       - name: Checkout
         uses: actions/checkout@v5
