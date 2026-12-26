@@ -5,6 +5,7 @@ import { buildPandocArgs, gfmSupportsMathDollars, PANDOC_FORMATS, parsePandocVer
 import { runSubprocess } from './subprocess.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
 import { applyPandocFigures } from './pandoc-figures.js'
+import { writeWordDocument } from './pandoc-docx-tables.js'
 import { reserveLatexFigures, validPandocTarget, writePandocOutput } from './pandoc-output.js'
 import { isOffline } from './offline.js'
 import { buildOfflineSubprocessEnv } from './security.js'
@@ -153,14 +154,33 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
         input = applied.markdown
         figureCount = applied.count
       }
-      const result = await writePandocOutput(save.filePath, outputPath => runSubprocess({
-        executable: detected.path,
-        args: buildPandocArgs({ outputPath, sourceDir, to: descriptor.to, mathDollars: detected.mathDollars, resourceDirs: tempDir ? [tempDir] : [], delimiter }),
-        input,
-        cwd: sourceDir || undefined,
-        timeoutMs: 120000,
-        env: isOffline() ? buildOfflineSubprocessEnv(process.env) : process.env
-      }))
+      // Both passes share the original timeout, offline policy and resource
+      // search path. Only annotated Word tables need a JSON read pass.
+      const deadline = performance.now() + 120000
+      const env = isOffline() ? buildOfflineSubprocessEnv(process.env) : process.env
+      const convert = (outputPath, { json, to = descriptor.to, outputLimit } = {}) => {
+        const timeoutMs = deadline - performance.now()
+        if (timeoutMs <= 0) return { timedOut: true }
+        return runSubprocess({
+          executable: detected.path,
+          args: buildPandocArgs({
+            outputPath, sourceDir, to, fromJson: !!json,
+            mathDollars: detected.mathDollars, resourceDirs: tempDir ? [tempDir] : [], delimiter
+          }),
+          input: json || input,
+          cwd: sourceDir || undefined,
+          timeoutMs: to === 'json' ? Math.min(20000, timeoutMs) : timeoutMs,
+          outputLimit,
+          env
+        })
+      }
+      const write = json => writePandocOutput(save.filePath, outputPath => convert(outputPath, { json }))
+      const result = format === 'docx'
+        ? await writeWordDocument(input, detected.version, {
+          read: outputLimit => convert('-', { to: 'json', outputLimit }),
+          write
+        })
+        : await write()
       if (result.timedOut) return { ok: false, code: 'timeout', error: 'Pandoc timed out after 2 minutes.' }
       if (result.code !== 0) {
         return { ok: false, code: 'pandoc-failed', error: result.stderr.trim() || `Pandoc exited with code ${result.code}.` }
@@ -175,6 +195,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
         version: detected.version,
         mathUnsupported: !detected.mathDollars,
         figures: figureCount,
+        tableMergeFallback: !!result.tableMergeFallback,
         warning: summarizePandocStderr(result.stderr)
       }
     } catch (error) {

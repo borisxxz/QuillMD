@@ -59,6 +59,7 @@ export default function PandocExportStatus({ state, onDismiss, onInstall, t }) {
             <p className="hm-pandoc-file" title={state.path}>{name}</p>
             {dir && <p className="hm-pandoc-dir" title={dir}>{t('pandoc.savedIn', { dir })}</p>}
             {state.mathUnsupported && <p className="warning">{t('pandoc.oldMath', { version: state.version || '—' })}</p>}
+            {state.tableMergeFallback && <p className="warning">{t('pandoc.tableMergeFallback')}</p>}
             {state.warning && <p className="warning">{t('pandoc.successWarning', { msg: state.warning })}</p>}
             {openError && <p className="error" role="alert">{openError}</p>}
           </div>

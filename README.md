@@ -18,7 +18,7 @@ QuillMD 两个都给你：一个**单窗口**装下整个文件夹的文件树�
 
 ## 功能
 
-> 当前最新版本：**v0.0.4**（见 [CHANGELOG](./CHANGELOG.md)）。安装包请以 [GitHub Releases](https://github.com/borisxxz/QuillMD/releases) 或 [CNB Releases](https://cnb.cool/boris007/QuillMD/-/releases) 为准。
+> 当前源码版本为 **v0.0.5**（见 [CHANGELOG](./CHANGELOG.md)）。安装包请以 [GitHub Releases](https://github.com/borisxxz/QuillMD/releases) 或 [CNB Releases](https://cnb.cool/boris007/QuillMD/-/releases) 为准。
 
 **编辑 —— Typora 有的都有**
 
@@ -34,6 +34,7 @@ QuillMD 两个都给你：一个**单窗口**装下整个文件夹的文件树�
 - **浏览器式 PDF 导出中心**（`Ctrl/Cmd+Shift+E`）—— 真实分页预览，可配置纸张、横纵向、边距、正文字号、整体缩放、目录页、书签、页眉页脚、页码和范围；公式、Mermaid、表格与图片按打印版排版，不带编辑器控件
 - **HTML 导出中心** —— 四种阅读主题、四档内容宽度、字号、行高、文档标题和可点击目录均可实时预览，保存为安全的独立 HTML 文件
 - **Pandoc 文档转换** —— 自动检测或手动选择本机 Pandoc，按需导出 Word、EPUB、LaTeX、OpenDocument、RTF、MediaWiki 和纯文本，不在安装包中强制捆绑第三方工具
+- **Word 合并单元格** —— 使用 Pandoc 2.14 或更新版本可将表格合并区域导出为可编辑的 Word 单元格，按行保留各格文字。详见[导出说明](./guide/output/export-pandoc.md)。
 - 相对路径图片按文件所在目录解析（仅显示用，不改动你的文件内容）
 - **双击图片放大查看**（灯箱预览，点背景 / Esc 关闭；单击仍可选中图片、加说明）
 - **原生 HTML 表格**（文档里直接写的 `<table>…</table>`）渲染成真正的表格，和 Typora 一样 —— 仅显示，源码原样保留

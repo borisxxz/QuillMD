@@ -7,7 +7,9 @@
 // Unmodified tables emit NO comment and stay 100% pure GFM Markdown.
 // Modified tables stay valid, readable GFM in GitHub, Typora, and VS Code.
 
-const COMMENT_RE = /^\s*<!--\s*quillmd-table:\s*(\{[\s\S]*?\})\s*-->\s*$/
+import { MAX_TABLE_MERGES, readTableMetaComment } from '../../../shared/table-meta.js'
+export { isTableMetaComment } from '../../../shared/table-meta.js'
+
 const SAFE_COLOR_RE = /^(?:#[0-9a-fA-F]{3,8}|rgba?\(\s*\d+\s*,\s*\d+\s*,\s*\d+(?:\s*,\s*(?:0|1|0?\.\d+))?\s*\))$/
 const SAFE_WIDTH_RE = /^(?:[1-9]\d{1,3}px|(?:[1-9]\d?|100)%)$/
 
@@ -23,10 +25,6 @@ export const TABLE_CELL_COLORS = [
   { id: 'rose', labelZh: '浅粉', labelEn: 'Rose', value: 'rgba(251, 113, 133, 0.22)' },
   { id: 'orange', labelZh: '淡橙', labelEn: 'Peach', value: 'rgba(251, 146, 60, 0.24)' }
 ]
-
-export function isTableMetaComment(value) {
-  return typeof value === 'string' && COMMENT_RE.test(value)
-}
 
 function clampPx(v, min, max) {
   if (v == null || v === 0) return null
@@ -63,7 +61,7 @@ export function sanitizeTableMeta(raw) {
   }
   if (Array.isArray(raw.merges)) {
     const merges = []
-    for (const m of raw.merges.slice(0, 200)) {
+    for (const m of raw.merges.slice(0, MAX_TABLE_MERGES)) {
       const r = Number(m?.r)
       const c = Number(m?.c)
       const rs = Number(m?.rs) || 1
@@ -87,14 +85,7 @@ export function sanitizeTableMeta(raw) {
 }
 
 export function parseTableMetaComment(value) {
-  if (typeof value !== 'string') return null
-  const m = COMMENT_RE.exec(value)
-  if (!m) return null
-  try {
-    return sanitizeTableMeta(JSON.parse(m[1]))
-  } catch {
-    return null
-  }
+  return readTableMetaComment(value, sanitizeTableMeta)
 }
 
 export function serializeTableMetaComment(meta) {

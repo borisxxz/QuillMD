@@ -14,7 +14,7 @@ QuillMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 
 ## QuillMD 独立版本
 
-当前独立发布基线为 [v0.0.4](https://github.com/borisxxz/QuillMD/releases/tag/v0.0.4)。版本号、发行包和更新来源以[独立维护说明](INDEPENDENT.md)及本仓库 Releases 为准。后续优先保护原文保存、表格布局与文档导出。
+当前独立发布基线为 [v0.0.5](https://github.com/borisxxz/QuillMD/releases)。版本号、发行包和更新来源以[独立维护说明](INDEPENDENT.md)及本仓库 Releases 为准。后续优先保护原文保存、表格布局与文档导出。
 
 表格合并的验收原则是只吸收完整的相邻区域。遇到只重叠一部分的合并单元格时，保留原布局，先拆分再操作。通过 `npm run test:word-studio` 验证向右、向下合并和元数据保存回读，再用 `npm run test:core` 与 `npm run build` 检查整体兼容。
 
