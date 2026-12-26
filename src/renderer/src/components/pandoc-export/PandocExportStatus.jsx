@@ -72,13 +72,14 @@ export default function PandocExportStatus({ state, onDismiss, onInstall, t }) {
     )
   }
 
+  const errorMessage = state.code === 'invalid-target' ? t('pandoc.invalidTarget') : state.error
   return (
     <div className="hm-pandoc-status" role="dialog" aria-modal="true" aria-labelledby="hm-pandoc-title">
       <div className="hm-pandoc-status-dialog">
         <div className={`hm-pandoc-status-icon ${status}`}><Icon name={status === 'error' ? 'info' : 'refresh'} size={20} /></div>
         <div className="hm-pandoc-status-copy">
           <h2 id="hm-pandoc-title">{t(`pandoc.status.${status}`)}</h2>
-          <p>{status === 'running' ? t('pandoc.runningHelp') : state.error}</p>
+          <p>{status === 'running' ? t('pandoc.runningHelp') : errorMessage}</p>
         </div>
         {status === 'error' && state.code === 'not-installed' && <button type="button" onClick={onInstall}>{t('pandoc.install')}</button>}
         {status !== 'running' && <button type="button" onClick={onDismiss}>{t('find.close')}</button>}

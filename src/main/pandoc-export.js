@@ -5,6 +5,7 @@ import { buildPandocArgs, gfmSupportsMathDollars, PANDOC_FORMATS, parsePandocVer
 import { runSubprocess } from './subprocess.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
 import { applyPandocFigures } from './pandoc-figures.js'
+import { reserveLatexFigures, validPandocTarget, writePandocOutput } from './pandoc-output.js'
 import { isOffline } from './offline.js'
 import { buildOfflineSubprocessEnv } from './security.js'
 
@@ -124,7 +125,6 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
       filters: [{ name: descriptor.label, extensions: [descriptor.extension] }]
     })
     if (save.canceled || !save.filePath) return { canceled: true }
-    await recordSaveDir(sourcePath, dirname(save.filePath))
 
     const sourceDir = typeof sourcePath === 'string' && isAbsolute(sourcePath) ? dirname(sourcePath) : null
     // Rendered figures (Mermaid / SVG as PNG, see pandoc-figures.js): in a
@@ -132,15 +132,19 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
     // in "<name>-figures" next to the .tex.
     let input = content
     let tempDir = null
+    let latexDir = null
     let figureCount = 0
     try {
+      if (!await validPandocTarget(sourcePath, save.filePath, descriptor.extension)) {
+        return { ok: false, code: 'invalid-target', error: `Choose a separate .${descriptor.extension} file for the export.` }
+      }
       if (Array.isArray(figures) && figures.length && FIGURE_FORMATS.has(format)) {
         let dir
         let prefix = ''
         if (format === 'latex') {
-          const folder = `${basename(save.filePath).replace(/\.[^.]+$/, '')}-figures`
-          dir = join(dirname(save.filePath), folder)
-          prefix = `${folder}/`
+          latexDir = await reserveLatexFigures(save.filePath)
+          dir = latexDir
+          prefix = `${basename(dir)}/`
         } else {
           tempDir = await fs.mkdtemp(join(app.getPath('temp'), 'horsemd-pandoc-'))
           dir = tempDir
@@ -148,22 +152,22 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
         const applied = await applyPandocFigures({ markdown: content, figures, dir, prefix, html: format === 'epub' })
         input = applied.markdown
         figureCount = applied.count
-        if (!figureCount && format === 'latex') await fs.rm(dir, { recursive: true, force: true }).catch(() => {})
       }
-      const result = await runSubprocess({
+      const result = await writePandocOutput(save.filePath, outputPath => runSubprocess({
         executable: detected.path,
-        args: buildPandocArgs({ outputPath: save.filePath, sourceDir, to: descriptor.to, mathDollars: detected.mathDollars, resourceDirs: tempDir ? [tempDir] : [], delimiter }),
+        args: buildPandocArgs({ outputPath, sourceDir, to: descriptor.to, mathDollars: detected.mathDollars, resourceDirs: tempDir ? [tempDir] : [], delimiter }),
         input,
         cwd: sourceDir || undefined,
         timeoutMs: 120000,
         env: isOffline() ? buildOfflineSubprocessEnv(process.env) : process.env
-      })
+      }))
       if (result.timedOut) return { ok: false, code: 'timeout', error: 'Pandoc timed out after 2 minutes.' }
       if (result.code !== 0) {
         return { ok: false, code: 'pandoc-failed', error: result.stderr.trim() || `Pandoc exited with code ${result.code}.` }
       }
       // Nothing is opened here: the success dialog asks (open the file / show
       // it in its folder), through openResult below.
+      await recordSaveDir(sourcePath, dirname(save.filePath))
       lastExportPath = save.filePath
       return {
         ok: true,
@@ -176,6 +180,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
     } catch (error) {
       return { ok: false, code: 'start-failed', error: error?.message || String(error) }
     } finally {
+      if (latexDir && !figureCount) await fs.rmdir(latexDir).catch(() => {})
       if (tempDir) await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {})
     }
   }

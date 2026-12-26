@@ -73,7 +73,7 @@ export async function applyPandocFigures({ markdown, figures, dir, prefix = '', 
       }
       if (!png) continue
       const name = figureName(rendered.length)
-      await fs.writeFile(join(dir, name), png)
+      await fs.writeFile(join(dir, name), png, { flag: 'wx' })
       rendered.push({ ...figure, path: prefix + name })
     }
   } finally {
