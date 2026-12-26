@@ -164,6 +164,27 @@ const adjacent = { merges: [{ ...vertical, c: 0 }, vertical] }
 const combined = expandTableMerge(adjacent, { r: 1, c: 0, direction: 'right', rowCount: 3, colCount: 3 })
 assert.deepEqual(combined.merges, [{ r: 1, c: 0, rs: 2, cs: 2 }])
 
+// Starting inside a merged range expands from its outer edge. A third
+// unrelated range must survive both the expansion and the layout round trip.
+const lowerPair = { ...horizontal, r: 3 }
+const stacked = { merges: [{ ...horizontal, r: 1 }, horizontal, lowerPair] }
+const joinedDown = expandTableMerge(stacked, { r: 1, c: 1, direction: 'down', rowCount: 4, colCount: 3 })
+assert.deepEqual(findMergeAt(joinedDown.merges, 2, 1), { r: 1, c: 0, rs: 2, cs: 2 })
+assert.deepEqual(parseTableMetaComment(serializeTableMetaComment(splitTableMerge(joinedDown, 1, 1))), {
+  merges: [lowerPair]
+})
+
+// A fully contained neighbour followed by a partial one must reject the
+// whole operation. Do not remove the first neighbour before noticing the clash.
+const blocked = {
+  merges: [{ ...horizontal, r: 1, cs: 3 }, horizontal, { ...vertical, r: 2, c: 2 }],
+  cells: { '2,0': { bg: '#feeaca' } }
+}
+const savedLayout = serializeTableMetaComment(blocked)
+const unchanged = expandTableMerge(blocked, { r: 1, c: 1, direction: 'down', rowCount: 4, colCount: 3 })
+assert.equal(serializeTableMetaComment(unchanged), savedLayout)
+assert.equal(serializeTableMetaComment(blocked), savedLayout, 'caller metadata remains untouched')
+
 // 4. Block layout, page break, TOC
 const bsComment = serializeBlockStyleComment({ align: 'center', indent: 2, lineHeight: 2, spaceBefore: 18, spaceAfter: 12 })
 assert.deepEqual(parseBlockStyleComment(bsComment), { align: 'center', indent: 2, lineHeight: 2, spaceBefore: 18, spaceAfter: 12 })
