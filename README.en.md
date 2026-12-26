@@ -19,7 +19,7 @@ renderer for iOS and Android, and the whole interface speaks both **English and 
 
 ## Features
 
-> Current release: **v0.0.3**. See the [CHANGELOG](./CHANGELOG.md).
+> Current release: **v0.0.4**. See the [CHANGELOG](./CHANGELOG.md).
 
 **Editing — everything Typora has**
 

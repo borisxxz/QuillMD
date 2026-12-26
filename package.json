@@ -1,6 +1,10 @@
 {
   "name": "quillmd",
-  "version": "0.0.3",
+  "version": "0.0.4",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/borisxxz/QuillMD.git"
+  },
   "description": "QuillMD — a warm, independent Markdown editor",
   "author": "QuillMD Maintainers",
   "license": "MIT",
@@ -453,7 +457,7 @@
     "audit:sync-safety": "node scripts/audit-sync-safety.mjs",
     "test:cloud-space-ui": "node scripts/test-cloud-space-ui.mjs",
     "test:auto-sync-ui": "node scripts/test-auto-sync-ui.mjs",
-    "test:update-core": "node scripts/test-update-core.mjs",
+    "test:update-core": "node scripts/test-update-core.mjs && node scripts/test-release-feeds.mjs",
     "test:update-cnb-feed": "node scripts/test-update-cnb-feed.mjs",
     "test:update-ui": "node scripts/test-update-ui.mjs",
     "test:sync-issue-161-ui": "node scripts/test-sync-issue-161-ui.mjs",

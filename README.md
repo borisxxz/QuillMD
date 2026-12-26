@@ -18,7 +18,7 @@ QuillMD 两个都给你：一个**单窗口**装下整个文件夹的文件树�
 
 ## 功能
 
-> 当前最新版本：**v0.0.3**（见 [CHANGELOG](./CHANGELOG.md)）。安装包请以 [GitHub Releases](https://github.com/borisxxz/QuillMD/releases) 或 [CNB Releases](https://cnb.cool/boris007/QuillMD/-/releases) 为准。
+> 当前最新版本：**v0.0.4**（见 [CHANGELOG](./CHANGELOG.md)）。安装包请以 [GitHub Releases](https://github.com/borisxxz/QuillMD/releases) 或 [CNB Releases](https://cnb.cool/boris007/QuillMD/-/releases) 为准。
 
 **编辑 —— Typora 有的都有**
 

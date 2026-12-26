@@ -317,7 +317,9 @@ electron-builder 往 `latest*.yml` 里写的 `sha512` 是 **base64**；更新器
 
 1. 客户端：`update-core.js` 的 `normalizeSha512()` 统一按 hex 比较（base64 /
    hex 都接受；无效值按「无校验信息」fail-closed），`expectedSha()` 使用它；
-2. 发布链：`release.yml` 在上传前运行
+2. 手动运行 Release 工作流时，留空 sync_tag 会先在三个平台构建并校验，跳过草稿创建、上传和发布。仅当需要恢复一次未完成的草稿镜像时，才填写已有的草稿标签。正式构建由与 package.json 版本相符的新标签触发。
+
+发布链：`release.yml` 在上传前运行
    `node scripts/ci/normalize-latest-yml-sha512.mjs dist`，把 `latest*.yml`
    重写为小写 hex（脚本自带 base64→hex→base64 往返校验，坏值直接失败），
    这样**没有新客户端的老版本（≤ v0.0.4）也能通过应用内更新**；
@@ -371,19 +373,23 @@ cd dist
 
 ## 6. Release / CNB 同步
 
+从 v0.0.4 起，平台任务在摘要规范化后运行 `node scripts/ci/prepare-update-feed.mjs <win|mac|linux> dist`。脚本直接读取各平台实际制品，用 SHA-512 和文件大小核验清单，补齐 Arch 包，并将摘要字段放在文件列表之前。该顺序可避免旧客户端把首项摘要误用于最后一个下载文件。
+
+镜像工具只接收尚未公开的 GitHub 草稿。恢复传输也必须复核全部附件，禁止用旧标签覆盖已经分发的版本。工作区中 CI 的 Windows 安装器、两个架构的 macOS DMG 和 ZIP、Debian 与 Arch 包均有独立校验记录。
+
 发布链：
 
 1. `.github/workflows/release.yml`：矩阵构建 Windows/macOS/Linux；
 2. Windows 打包前运行 `node scripts/ci/patch-nsis-system-plugin.mjs` 与 `node scripts/ci/patch-nsis-multiuser.mjs`；
 3. 打包后运行 `node scripts/ci/normalize-latest-yml-sha512.mjs dist`，Windows 产物包含 NSIS 安装器、blockmap、`latest.yml` 和 portable zip，并执行 `smoke-nsis-installer.ps1` 首窗冒烟测试；
-4. `scripts/ci/sync-cnb-release.mjs` 先以 draft 将 GitHub Release 资产镜像到 CNB，校验全部大小与数量一致后再公开；
+4. `scripts/ci/sync-cnb-release.mjs` 先以 draft 将 GitHub Release 资产镜像到 CNB，核对 16 项文件名、大小和 SHA-256 全部一致后再公开；
 5. 应用更新源固定为 CNB，不使用 GitHub API。
 
 踩坑记录：
 
 - **不要依赖 `GITHUB_REF_NAME` 指定发布 tag**：GitHub Actions 会把它保留为分支名
   （例如 `main`），覆盖自定义值。使用自定义 `RELEASE_TAG`。
-- 覆盖已存在的 CNB 资产时设置 `CNB_FORCE_SYNC=1`；只想同步部分资产时用
+- 仅在修复未发布的草稿时设置 `CNB_FORCE_SYNC=1`；只想同步部分资产时用
   `CNB_SYNC_ASSETS=name1,name2`。
 - 一次性回填 v0.0.3 时，CNB 同步曾因为 `GITHUB_REF_NAME=main` 找不到 Release；
   根因就是上面的保留变量覆盖。

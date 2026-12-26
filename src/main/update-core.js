@@ -13,6 +13,35 @@
 
 const VERSION = String.raw`\d+\.\d+\.\d+`
 
+/**
+ * Minimal parser for electron-builder's `latest*.yml`. The files only contain
+ * a `version`, a `files` array (`url`, `sha512`, `size`), and summary keys;
+ * no dependency is needed for that shape.
+ */
+export function parseUpdateYaml(text) {
+  const out = { version: '', files: [] }
+  let file = null
+  for (const line of String(text || '').split(/\r?\n/)) {
+    const item = line.match(/^\s+-\s+url:\s*(.+?)\s*$/)
+    if (item) {
+      file = { url: item[1] }
+      out.files.push(file)
+      continue
+    }
+    // Summary keys belong to the manifest, never to the last platform file.
+    if (/^\S/.test(line)) file = null
+    const pair = line.match(/^\s*([A-Za-z0-9_-]+):\s*(.*?)\s*$/)
+    if (!pair) continue
+    const [, key, value] = pair
+    if (file && ['sha512', 'size'].includes(key)) {
+      file[key] = key === 'size' ? Number(value) || 0 : value
+    } else if (!file && ['version', 'path', 'sha512', 'size'].includes(key)) {
+      out[key] = key === 'size' ? Number(value) || 0 : value
+    }
+  }
+  return out
+}
+
 export function compareVersions(a, b) {
   const pa = String(a || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)
   const pb = String(b || '').replace(/^v/i, '').split('.').map((n) => parseInt(n, 10) || 0)

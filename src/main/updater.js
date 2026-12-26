@@ -28,6 +28,7 @@ import {
   macBundleReplaceable,
   normalizeSha512,
   parseChecksums,
+  parseUpdateYaml,
   pickUpdateAsset,
   plistVersion,
   rankSources
@@ -92,33 +93,6 @@ function latestCnbTag(refsText) {
   for (const match of refsText.matchAll(/refs\/tags\/(v\d+\.\d+\.\d+)/g)) tags.push(match[1])
   if (!tags.length) throw new Error('CNB 上没有可用的版本 tag')
   return tags.sort((a, b) => compareVersions(b.slice(1), a.slice(1)))[0]
-}
-
-/**
- * Minimal parser for electron-builder's `latest*.yml`. The files only contain
- * a `version`, a `files` array (`url`, `sha512`, `size`), and summary keys;
- * no dependency is needed for that shape.
- */
-function parseUpdateYaml(text) {
-  const out = { version: '', files: [] }
-  let file = null
-  for (const line of String(text || '').split(/\r?\n/)) {
-    const item = line.match(/^\s+-\s+url:\s*(.+?)\s*$/)
-    if (item) {
-      file = { url: item[1] }
-      out.files.push(file)
-      continue
-    }
-    const pair = line.match(/^\s*([A-Za-z0-9_-]+):\s*(.*?)\s*$/)
-    if (!pair) continue
-    const [, key, value] = pair
-    if (file && ['sha512', 'size'].includes(key)) {
-      file[key] = key === 'size' ? Number(value) || 0 : value
-    } else if (!file && ['version', 'path', 'sha512', 'size'].includes(key)) {
-      out[key] = key === 'size' ? Number(value) || 0 : value
-    }
-  }
-  return out
 }
 
 function cnbMetadataFile() {

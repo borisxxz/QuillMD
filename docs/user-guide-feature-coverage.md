@@ -57,3 +57,8 @@
 | AI 文档助手、Provider、Agent、插件生态 | Phase 0 只有请求契约、上下文快照和变更提案纯函数，尚无用户入口、密钥或网络请求。 | `docs/ai-product-architecture.md`、`docs/ai-vmark-phase-plan.md`、`docs/ai-readiness-audit.md`、`ROADMAP.md` |
 | 云同步 v2 决策与实现细节 | 用户教程只说明安全行为；manifest、策略和恢复状态机属于开发实现。 | `docs/cloud-sync-v2-prd.md`、`docs/cloud-sync-v2-architecture.md` |
 | 编辑器保真、模式切换和表格根因报告 | 用户需要知道结果与限制，不需要内部算法和故障历史。 | `docs/markdown-source-preservation.md`、`docs/issue-86-table-save-report.md` |
+
+
+## 2026-12-26 · v0.0.4
+
+核对下载文件名、相邻表格合并和 Pandoc 导出保护。更新下载、安装、表格及导出页。未变更界面布局，保留 0.0.3 实拍截图及对应的教程截图基线，不将旧图改标成新截图。

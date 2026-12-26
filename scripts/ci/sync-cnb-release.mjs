@@ -9,6 +9,9 @@
 //   CNB_REPO     — default boris007/QuillMD
 //   GITHUB_REPOSITORY, GITHUB_REF_NAME — provided by Actions
 
+import { createHash } from 'node:crypto'
+import { verifyReleaseAssets } from './release-feeds.mjs'
+
 const GH_TOKEN = process.env.GH_TOKEN || ''
 const CNB_TOKEN = process.env.CNB_TOKEN || ''
 const CNB_REPO = process.env.CNB_REPO || 'boris007/QuillMD'
@@ -74,6 +77,9 @@ async function main() {
   if (!release) throw new Error(`GitHub release ${TAG} was not found (draft included)`)
   const assets = Array.isArray(release.assets) ? release.assets : []
   if (!assets.length) throw new Error(`GitHub release ${TAG} has no assets`)
+  if (!release.draft || !/^v\d+\.\d+\.\d+$/.test(TAG)) throw new Error('Expected a new version draft')
+  const version = TAG.slice(1)
+  verifyReleaseAssets(version, assets)
   const only = String(process.env.CNB_SYNC_ASSETS || '')
     .split(',')
     .map((name) => name.trim())
@@ -82,6 +88,13 @@ async function main() {
   if (!selected.length) throw new Error(`no selected release assets matched CNB_SYNC_ASSETS=${only.join(',')}`)
 
   let cnbRelease = await findCnbReleaseByTag(TAG)
+  if (cnbRelease && !(cnbRelease.draft || cnbRelease.is_draft)) {
+    // The mirror may have succeeded before a GitHub publication failure.
+    // A retry may verify this version, never replace it.
+    verifyReleaseAssets(version, assets, cnbRelease.assets || [])
+    console.log(`CNB release ${TAG} is already published and matches every GitHub asset`)
+    return
+  }
   let createdAsDraft = false
   if (!cnbRelease) {
     // Create as draft first so mid-transfer failures never expose a partial public latest release.
@@ -127,6 +140,9 @@ async function main() {
     if (expectedSize && bytes.length !== expectedSize) {
       throw new Error(`size mismatch for ${asset.name}: ${bytes.length} != ${expectedSize}`)
     }
+    if ('sha256:' + createHash('sha256').update(bytes).digest('hex') !== asset.digest) {
+      throw new Error(`GitHub download digest mismatch for ${asset.name}`)
+    }
 
     const upload = await json(`${CNB_API}/${CNB_REPO}/-/releases/${releaseId}/asset-upload-url`, {
       method: 'POST',
@@ -134,7 +150,7 @@ async function main() {
       body: JSON.stringify({
         asset_name: asset.name,
         size: bytes.length,
-        overwrite: true,
+        overwrite: force,
         ttl: 0,
       }),
     })
@@ -149,21 +165,16 @@ async function main() {
     console.log(`  OK ${asset.name}`)
   }
 
-  const final = await json(`${CNB_API}/${CNB_REPO}/-/releases/${releaseId}`, { headers: cnbHeaders })
+  // A targeted retry must still verify every platform before enabling auto-update.
+  // The attachment service can take a few seconds to expose the final digest.
+  let final
+  for (const wait of [0, 2000, 5000, 10000, 20000]) {
+    if (wait) await new Promise(resolve => setTimeout(resolve, wait))
+    final = await json(`${CNB_API}/${CNB_REPO}/-/releases/${releaseId}`, { headers: cnbHeaders })
+    if (final.assets?.length === assets.length && final.assets.every(item => item.hash_value)) break
+  }
   const finalAssets = final.assets || []
-  // A targeted repair may replace only a few assets; the full count includes
-  // unrelated platform assets (and a diagnostic log on GitHub).
-  if (!only.length && finalAssets.length < assets.length) {
-    throw new Error(`CNB has ${finalAssets.length}/${assets.length} assets after transfer`)
-  }
-  const finalByName = new Map(finalAssets.map((asset) => [asset.name, asset]))
-  for (const asset of selected) {
-    const got = finalByName.get(asset.name)
-    if (!got) throw new Error(`CNB is missing ${asset.name} after transfer`)
-    if (Number(got.size) !== Number(asset.size)) {
-      throw new Error(`CNB size mismatch for ${asset.name}: ${got.size} != ${asset.size}`)
-    }
-  }
+  verifyReleaseAssets(version, assets, finalAssets)
   if (createdAsDraft || final.draft || final.is_draft) {
     await json(`${CNB_API}/${CNB_REPO}/-/releases/${releaseId}`, {
       method: 'PATCH',

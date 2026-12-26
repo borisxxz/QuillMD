@@ -12,7 +12,9 @@ head:
 
 # QuillMD 使用教程
 
-<span class="version-badge">适用于 QuillMD v0.0.3</span>
+当前桌面版为 [v0.0.4](./getting-started/download)。本次更新涉及相邻表格合并、Pandoc 导出保护和更新包校验。界面截图沿用 v0.0.3 的实拍基线。
+
+<span class="version-badge">适用于 QuillMD v0.0.4</span>
 
 这套教程面向第一次使用 QuillMD 的用户，也可以在需要时作为功能手册查询。你不需要预先了解 Markdown，可以从安装开始，按照左侧目录逐步完成。
 

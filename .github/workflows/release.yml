@@ -10,8 +10,9 @@ on:
   workflow_dispatch:
     inputs:
       sync_tag:
-        description: 'Existing release tag (e.g. v0.0.2) to mirror to CNB and publish without rebuilding'
-        required: true
+        description: 'Leave empty to validate builds only. Enter a draft tag to retry mirroring and publication.'
+        required: false
+        default: ''
         type: string
       force_sync:
         description: 'Re-upload all assets to CNB even if names already exist'
@@ -32,6 +33,8 @@ jobs:
     permissions:
       contents: write
     steps:
+      - name: Read the tagged release notes
+        uses: actions/checkout@v5
       - name: Create draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -41,19 +44,31 @@ jobs:
           TARGET_REPO="${RELEASE_REPO:-$GITHUB_REPOSITORY}"
           echo "Release target: $TARGET_REPO"
           echo "Release tag: $TAG"
+          VERSION=$(node -p "require('./package.json').version")
+          test "$TAG" = "v$VERSION" || { echo "::error::Tag does not match package.json"; exit 1; }
+          awk -v v="[$VERSION]" '/^## / { if (printing) exit; printing = ($2 == v); next } printing' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md" || { echo "::error::Missing release notes"; exit 1; }
           if gh release view "$TAG" --repo "$TARGET_REPO" > /dev/null 2>&1; then
-            echo "Release already exists"
+            if [ "$(gh release view "$TAG" --repo "$TARGET_REPO" --json isDraft --jq '.isDraft')" != true ]; then
+              echo "::error::Will not replace a published release"
+              exit 1
+            fi
+            echo "Resuming draft release"
           else
             gh release create "$TAG" \
               --draft \
               --verify-tag \
               --generate-notes \
+              --notes-file "$RUNNER_TEMP/notes.md" \
               --repo "$TARGET_REPO" \
               --title "QuillMD ${TAG#v}"
           fi
 
   release:
     needs: init-release
+    if: >-
+      !cancelled() &&
+      (needs.init-release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.sync_tag == ''))
     permissions:
       contents: write
     strategy:
@@ -119,6 +134,9 @@ jobs:
       - name: Normalize update metadata checksums
         run: node scripts/ci/normalize-latest-yml-sha512.mjs dist
 
+      - name: Verify package bytes and prepare the complete desktop feed
+        run: node scripts/ci/prepare-update-feed.mjs ${{ matrix.platform }} dist
+
       # NSIS installers fail on some Windows configurations (including the
       # 3.04 System.dll crash above). Ship a portable zip alongside the
       # installer so Windows always has an installer-free path.
@@ -126,8 +144,7 @@ jobs:
         if: matrix.platform == 'win'
         shell: bash
         run: |
-          TAG=${GITHUB_REF#refs/tags/}
-          VERSION=${TAG#v}
+          VERSION=$(node -p "require('./package.json').version")
           ZIP="QuillMD-${VERSION}-win-x64-portable.zip"
           cd dist
           mv win-unpacked QuillMD
@@ -147,7 +164,7 @@ jobs:
           ./scripts/ci/smoke-nsis-installer.ps1 -Installer $installer.FullName
 
       - name: Upload Windows artifacts
-        if: matrix.platform == 'win'
+        if: github.event_name == 'push' && matrix.platform == 'win'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -177,7 +194,7 @@ jobs:
           gh release upload "$TAG" "${FILES[@]}" --clobber --repo "$TARGET_REPO"
 
       - name: Upload macOS artifacts
-        if: matrix.platform == 'mac'
+        if: github.event_name == 'push' && matrix.platform == 'mac'
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -233,7 +250,7 @@ jobs:
           echo "✅ .deb artifact is valid (postinst sets SUID chrome-sandbox, no hard links)"
 
       - name: Upload Linux .deb artifact
-        if: matrix.platform == 'linux'
+        if: github.event_name == 'push' && matrix.platform == 'linux'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
@@ -263,7 +280,7 @@ jobs:
             archlinux:latest bash /ci/verify-arch-package.sh "/dist/$(basename "$PKG")"
 
       - name: Upload Arch Linux package
-        if: matrix.platform == 'linux'
+        if: github.event_name == 'push' && matrix.platform == 'linux'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
@@ -273,7 +290,7 @@ jobs:
           gh release upload "$TAG" dist/*.pkg.tar.xz --clobber --repo "$TARGET_REPO"
 
       - name: Upload Linux update metadata
-        if: matrix.platform == 'linux'
+        if: github.event_name == 'push' && matrix.platform == 'linux'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_REPO: ${{ vars.RELEASE_REPO || github.repository }}
@@ -294,7 +311,7 @@ jobs:
     if: >-
       always() &&
       needs.sync-cnb.result == 'success' &&
-      (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.sync_tag != ''))
+      ((github.event_name == 'push' && needs.release.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.sync_tag != ''))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -325,7 +342,7 @@ jobs:
     needs: release
     if: >-
       always() &&
-      (needs.release.result == 'success' || (github.event_name == 'workflow_dispatch' && inputs.sync_tag != ''))
+      ((github.event_name == 'push' && needs.release.result == 'success') || (github.event_name == 'workflow_dispatch' && inputs.sync_tag != ''))
     runs-on: ubuntu-latest
     # GitHub's Releases API only returns draft releases to tokens with push
     # (`contents: write`) scope; read-only tokens cannot see the draft being mirrored.
