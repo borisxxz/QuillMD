@@ -88,6 +88,7 @@ const clearDiagnostics = (app) => app.evaluate(`(() => {
   window.__hmSourceIntegrityDiffTrace = []
   window.__hmSourceSyncCoordinatorTrace = []
   window.__hmSourceSyncTransactionJournalTrace = []
+  window.__hmSourceReprintTrace = []
   window.__hmTableTransactionTrace = []
   window.__hmFlushTrace = []
 })()`)
@@ -157,6 +158,7 @@ const snapshot = (app) => app.evaluate(`(() => {
     })),
     coordinator: (window.__hmSourceSyncCoordinatorTrace || []).slice(-50),
     journalTrace: (window.__hmSourceSyncTransactionJournalTrace || []).slice(-120),
+    reprint: (window.__hmSourceReprintTrace || []).slice(-50),
     ownerTrace: (window.__hmTableTransactionTrace || []).slice(-120),
     flush: (window.__hmFlushTrace || []).slice(-50),
     toasts: [...document.querySelectorAll('[class*="toast"]')]
@@ -189,7 +191,7 @@ const assertSourceView = (source, label) => {
   assert.equal(source.includes('after table'), true, `${label} changed neighbour paragraph`)
 }
 
-const assertPublication = (state, boundary, label) => {
+const assertPublication = (state, boundary, label, primary) => {
   assert.deepEqual(state.rows, expectedRowsAfter, `${label} table DOM differs`)
   assert.equal(state.documentText.includes('after table'), true, `${label} changed neighbour paragraph`)
   assert.equal(state.integrity.some((entry) => entry.ok === false), false,
@@ -203,6 +205,20 @@ const assertPublication = (state, boundary, label) => {
   assert.equal(new Set(captures.map((entry) => entry.journalId)).size, 1,
     `${label} restarted table journal: ${JSON.stringify(captures)}`)
   const finalCapture = captures.at(-1)
+
+  if (primary) {
+    const published = state.coordinator.filter(entry => entry.phase === 'published')
+    assert.ok(published.some(entry => entry.owner === 'transaction' && entry.family === 'source-reprint' &&
+      entry.reason === 'source-reprint' && entry.boundary === boundary),
+      `${label} missing primary table publication: ${JSON.stringify(published)}`)
+    assert.ok(state.integrity.some(entry => entry.validationSite === boundary &&
+      entry.preservationReason === 'source-reprint' && entry.ok === true &&
+      entry.semanticOk === true && entry.listSlotsMatch === true),
+      `${label} missing validated primary candidate: ${JSON.stringify(state.integrity)}`)
+    assert.ok(state.reprint.some(entry => entry.phase === 'published' && entry.boundary === boundary),
+      `${label} missing primary trace: ${JSON.stringify(state.reprint)}`)
+    return
+  }
 
   const preservation = state.preserve.find((entry) =>
     entry.reason === 'table-cell-plain-text-change' &&
@@ -257,11 +273,14 @@ const reopenAndVerify = async ({ file, profile, port, label }) => {
   }
 }
 
-const runScenario = async ({ name, immediateFlush, port }) => {
+const runScenario = async ({ name, immediateFlush, port, primary }) => {
   const file = join(root, `${name}.md`)
   await writeFile(file, fixture, 'utf8')
   let app = await openApp({ file, profile: `${name}-edit`, port })
   try {
+    // Exercise the established table owner in its own isolated process.
+    // The default reprint path normally publishes before that owner runs.
+    if (!primary) await app.evaluate('window.__hmSourceReprintPrimary = false')
     await clearDiagnostics(app)
     await focusTargetCellEnd(app)
     await typeTextLikeUser(app.send, 'XY', { delayMs: immediateFlush ? 1 : 8 })
@@ -279,13 +298,9 @@ const runScenario = async ({ name, immediateFlush, port }) => {
 
     const state = await snapshot(app)
     console.log(`${name.toUpperCase()}_AFTER_TABLE_CELL:`, JSON.stringify(state))
-    assertPublication(
-      state,
-      immediateFlush
-        ? 'transaction-table-cell-forced-flush'
-        : 'transaction-table-cell-markdown-updated',
-      name
-    )
+    const family = primary ? 'source-reprint' : 'transaction-table-cell'
+    const site = immediateFlush ? 'forced-flush' : 'markdown-updated'
+    assertPublication(state, `${family}-${site}`, name, primary)
 
     if (!immediateFlush) {
       assert.equal(await toggleSource(app), true, `${name} could not inspect source`)
@@ -314,8 +329,10 @@ let completed = false
 try {
   await rm(root, { recursive: true, force: true })
   await mkdir(root, { recursive: true })
-  await runScenario({ name: 'callback', immediateFlush: false, port: basePort })
-  await runScenario({ name: 'forced-flush', immediateFlush: true, port: basePort + 10 })
+  await runScenario({ name: 'primary-callback', immediateFlush: false, port: basePort, primary: true })
+  await runScenario({ name: 'primary-flush', immediateFlush: true, port: basePort + 10, primary: true })
+  await runScenario({ name: 'callback', immediateFlush: false, port: basePort + 20, primary: false })
+  await runScenario({ name: 'forced-flush', immediateFlush: true, port: basePort + 30, primary: false })
   completed = true
   console.log('PASS transaction-owned table cell UI: rapid text edits one duplicate GFM cell, preserves stable path/table layout/BOM/CRLF/other cells/neighbour, callback/forced flush, source, save and cold reopen')
 } finally {
