@@ -152,6 +152,18 @@ const mergedRight = expandTableMerge(null, { r: 1, c: 0, direction: 'right', row
 assert.deepEqual(findMergeAt(mergedRight.merges, 1, 1), { r: 1, c: 0, rs: 1, cs: 2 })
 assert.equal(splitTableMerge(mergedRight, 1, 1), null)
 
+// Merging one row or column must not dissolve an adjacent range that extends beyond it.
+const vertical = { r: 1, c: 1, rs: 2, cs: 1 }
+const horizontal = { r: 2, c: 0, rs: 1, cs: 2 }
+for (const [neighbour, direction] of [[vertical, 'right'], [horizontal, 'down']]) {
+  const before = { merges: [neighbour], cells: { '2,1': { bg: '#fef3c7' } } }
+  const result = expandTableMerge(before, { r: 1, c: 0, direction, rowCount: 3, colCount: 3 })
+  assert.deepEqual(parseTableMetaComment(serializeTableMetaComment(result)), before)
+}
+const adjacent = { merges: [{ ...vertical, c: 0 }, vertical] }
+const combined = expandTableMerge(adjacent, { r: 1, c: 0, direction: 'right', rowCount: 3, colCount: 3 })
+assert.deepEqual(combined.merges, [{ r: 1, c: 0, rs: 2, cs: 2 }])
+
 // 4. Block layout, page break, TOC
 const bsComment = serializeBlockStyleComment({ align: 'center', indent: 2, lineHeight: 2, spaceBefore: 18, spaceAfter: 12 })
 assert.deepEqual(parseBlockStyleComment(bsComment), { align: 'center', indent: 2, lineHeight: 2, spaceBefore: 18, spaceAfter: 12 })

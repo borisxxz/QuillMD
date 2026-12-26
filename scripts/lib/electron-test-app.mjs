@@ -40,7 +40,7 @@ export async function launchBuiltElectron({
   inputTrace = process.env.HORSEMD_TEST_TRACE !== '0',
   env = process.env
 }) {
-  if (cleanProfile && profileDir) await rm(profileDir, { recursive: true, force: true })
+  if (cleanProfile && profileDir) await removeProfileWithRetry(profileDir)
   await assertTcpPortAvailable(port)
   const child = spawn(executable, [
     ...(profileDir ? [`--user-data-dir=${profileDir}`] : []),
@@ -92,18 +92,10 @@ const waitForChildExit = (child, timeoutMs) => new Promise((resolve) => {
   child.once('exit', onExit)
 })
 
-const removeProfileWithRetry = async (profileDir) => {
-  const retryable = new Set(['ENOTEMPTY', 'EBUSY', 'EPERM'])
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    try {
-      await rm(profileDir, { recursive: true, force: true })
-      return
-    } catch (error) {
-      if (!retryable.has(error?.code) || attempt === 5) throw error
-      await sleep(80 * (attempt + 1))
-    }
-  }
-}
+// Chromium's Windows network process can keep the profile journal locked after
+// the main process exits. Retry the busy entry, and still surface persistent errors.
+const removeProfileWithRetry = (profileDir) =>
+  rm(profileDir, { recursive: true, force: true, maxRetries: 10, retryDelay: 150 })
 
 export async function stopBuiltElectron(app, { removeProfile = false } = {}) {
   try {

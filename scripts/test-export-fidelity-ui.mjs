@@ -91,6 +91,6 @@ try {
 
   console.log('PASS export fidelity UI: PDF / HTML keep image captions as <figcaption> (no input box), code one row per line with the editor\'s syntax colours, centred block math')
 } finally {
-  await stopBuiltElectron(app)
+  await stopBuiltElectron(app, { removeProfile: true })
   await fs.rm(root, { recursive: true, force: true })
 }

@@ -12,7 +12,13 @@ QuillMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 - 新功能继续使用聚焦模块，不把逻辑重新堆回 `App.jsx` 或 `Editor.jsx`。
 - 桌面与移动端共用 renderer；平台专属能力通过 `window.api.capabilities` 隔离。
 
-## 0.6.x 已完成
+## QuillMD 独立版本
+
+当前独立发布基线为 [v0.0.3](https://github.com/borisxxz/QuillMD/releases/tag/v0.0.3)。版本号、发行包和更新来源以[独立维护说明](INDEPENDENT.md)及本仓库 Releases 为准。后续优先保护原文保存、表格布局与文档导出。
+
+表格合并的验收原则是只吸收完整的相邻区域。遇到只重叠一部分的合并单元格时，保留原布局，先拆分再操作。通过 `npm run test:word-studio` 验证向右、向下合并和元数据保存回读，再用 `npm run test:core` 与 `npm run build` 检查整体兼容。
+
+## 历史功能基线（原项目 0.6.x）
 
 - **飞书式斜杠菜单**：支持中文、英文、别名、拼音和拼音首字母匹配；输入语言名可直接创建对应语言的代码块。
 - **单一多根工作区**：一个工作区可添加多个文件夹路径，可独立展开、移除和监听，不再用后加入的文件夹替换原目录。
@@ -22,7 +28,7 @@ QuillMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 - **移动端文本选择**：双击或长按选中文本时只保留系统菜单，避免 QuillMD 工具栏与复制/粘贴菜单重叠。
 - **安全与质量基础**：限制外部协议和本地字体权限，主进程按领域拆分，并把核心回归脚本接入 CI。
 
-已发布版本的说明见 [docs/release-v0.6.0.md](./docs/release-v0.6.0.md) 和 [docs/release-v0.6.5.md](./docs/release-v0.6.5.md)。
+历史版本说明见 [docs/release-v0.6.0.md](./docs/release-v0.6.0.md) 和 [docs/release-v0.6.5.md](./docs/release-v0.6.5.md)。
 
 ## 近期计划
 
@@ -32,7 +38,7 @@ QuillMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 - 继续补充自动化测试，优先覆盖保存/dirty、模式切换、查找、Review、工作区和大文档。
 - 新 AI / 新开发者接手时，先按 [docs/ai-handoff.md](./docs/ai-handoff.md) 建立项目上下文，再开始修改代码。
 
-## 当前 Issue 分流（2026-07-21）
+## 历史 Issue 分流记录（原项目，2026-07-21）
 
 以下状态以公开 Issue 和当前 `main` 的提交为准，避免把已完成的修复、待产品决策的需求和平台专项混在同一个开发队列里。
 

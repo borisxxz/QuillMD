@@ -249,13 +249,21 @@ export function expandTableMerge(meta, { r, c, direction, rowCount, colCount }) 
     return sanitizeTableMeta(base)
   }
 
-  // Remove any smaller merges absorbed/overlapped by `next`
-  const filtered = merges.filter((m, idx) => {
-    if (idx === existingIdx) return false
+  // Absorb a whole neighbour, but never split a merged cell outside the requested rectangle.
+  const filtered = []
+  for (const [idx, m] of merges.entries()) {
+    if (idx === existingIdx) continue
     const overlapR = m.r < next.r + next.rs && m.r + m.rs > next.r
     const overlapC = m.c < next.c + next.cs && m.c + m.cs > next.c
-    return !(overlapR && overlapC)
-  })
+    if (!overlapR || !overlapC) {
+      filtered.push(m)
+      continue
+    }
+    if (m.r < next.r || m.c < next.c ||
+        m.r + m.rs > next.r + next.rs || m.c + m.cs > next.c + next.cs) {
+      return sanitizeTableMeta(base)
+    }
+  }
   filtered.push(next)
   return sanitizeTableMeta({ ...base, merges: filtered })
 }
