@@ -2,9 +2,10 @@
 // to an absolute executable path when it isn't on PATH. No Word UI is opened.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
@@ -81,7 +82,7 @@ function textRuns(node) {
   return node?.c ? textRuns(node.c) : []
 }
 
-async function exportWord(file, merged) {
+async function exportFromMenu(file, merged) {
   const before = await readFile(note, 'utf8')
   const destination = join(root, file)
   const clicked = await mainEval(`(() => {
@@ -112,6 +113,13 @@ async function exportWord(file, merged) {
   if (merged) assert.equal(status.warning, '')
   else assert.match(status.warning, /原始网格|original grid/)
   assert.equal(await readFile(note, 'utf8'), before)
+  await app.evaluate(`document.querySelector('.hm-pandoc-status-actions button').click()`)
+  await waitFor(() => app.evaluate(`!document.querySelector('.hm-pandoc-status')`), 'closed export dialog')
+  return destination
+}
+
+async function exportWord(file, merged) {
+  const destination = await exportFromMenu(file, merged)
   const doc = JSON.parse(invoke('-f', 'docx', '-t', 'json', destination))
   const tbl = doc.blocks.find(block => block.t === 'Table')
   assert.equal(tbl.c[2].length, 3)
@@ -122,11 +130,9 @@ async function exportWord(file, merged) {
   assert.deepEqual(textRuns(rows), [...first, '常温', '003', '散热器', '复测'])
   assert.equal(textRuns(doc.blocks.at(-1)).join(''), merged ? '结尾保留。复核' : '结尾保留。')
   assert.ok(JSON.stringify(rows).includes('"Strong"'))
-  await app.evaluate(`document.querySelector('.hm-pandoc-status-actions button').click()`)
-  await waitFor(() => app.evaluate(`!document.querySelector('.hm-pandoc-status')`), 'closed export dialog')
 }
 
-try {
+async function testEditor() {
   await writeFile(note, source)
   await open(0)
   await waitFor(() => app.evaluate(`[...document.querySelectorAll('td[rowspan="2"][colspan="2"]')]
@@ -161,6 +167,102 @@ try {
   await open(2)
   await exportWord('回退 表格.docx', false)
   console.log('PASS', version, 'Word cells, rich save/reopen, preserved source and visible grid fallback')
+}
+
+function checkWordTables(file, edited, count) {
+  const doc = JSON.parse(invoke('-f', 'docx', '-t', 'json', file))
+  const tables = doc.blocks.filter(block => block.t === 'Table').map(block => block.c)
+  assert.equal(tables.length, 2)
+  const [short, long] = tables
+  const rows = [...short[3][1], ...short[4][0][3]].map(row => row[1])
+  assert.deepEqual(rows.map(row => row.map(cell => cell.slice(2, 4))), [
+    [[1, 2], [1, 1], [1, 1]], [[2, 2], [2, 1], [1, 1]], [[1, 1]],
+    [[1, 3], [1, 1]], [[1, 1], [1, 1], [1, 1], [1, 1]]
+  ])
+  const paragraphs = rows[1][0][4]
+  assert.deepEqual(paragraphs.map(p => p.c[0].t), ['Strong', 'Image', 'Math', 'Str'])
+  assert.match(paragraphs[2].c[0].c[1], /^x\^(2|\{2\})$/)
+  assert.deepEqual(rows.map(row => row.map(cell => textRuns(cell).join('').replaceAll('\u200b', ''))), [
+    ['项目资料', '分组', '备注'], [edited ? 'EDIT-首件图标尾条' : '首件图标尾条', '甲乙', '通过'],
+    ['复测'], ['左右', '结束'], ['A', 'B', 'C', 'D']
+  ])
+  const body = long[4][0][3]
+  assert.equal(body.length, count)
+  assert.deepEqual(body[0][1][0].slice(2, 4), [count, 1])
+  assert.deepEqual(textRuns(body[0][1][0]), Array.from({ length: count }, (_, i) => 'G' + (i + 1)))
+  body.forEach((row, i) => {
+    const cells = i ? row[1] : row[1].slice(1)
+    assert.deepEqual(cells.map(cell => textRuns(cell).join('')), ['L' + (i + 1), 'R' + (i + 1)])
+  })
+  assert.equal(textRuns(doc.blocks.at(-1)).join(''), '结尾保留。')
+}
+
+// Word can report the anchor page for every paragraph of a vertically merged
+// cell. Check the printed pages for missing or duplicated labels.
+async function checkWordPages(file, count) {
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const pdf = await getDocument({ data: Uint8Array.from(await readFile(file)) }).promise
+  try {
+    const pages = []
+    for (let i = 1; i <= pdf.numPages; i++) {
+      const page = await pdf.getPage(i)
+      const text = (await page.getTextContent()).items.map(item => item.str).join('')
+      pages.push(text.match(/[GLR]\d+/g) || [])
+    }
+    assert.ok(pages.filter(labels => labels.some(label => label.startsWith('G'))).length > 1)
+    for (const prefix of ['G', 'L', 'R']) {
+      assert.deepEqual(pages.flat().filter(label => label.startsWith(prefix)),
+        Array.from({ length: count }, (_, i) => prefix + (i + 1)))
+    }
+  } finally {
+    await pdf.destroy()
+  }
+}
+
+async function testWord() {
+  assert.equal(process.platform, 'win32', 'The Word round trip requires desktop Word on Windows')
+  const mark = (...merges) => serializeTableMetaComment({ merges })
+  const lines = Array.from({ length: 72 }, (_, i) => `| G${i + 1} | L${i + 1} | R${i + 1} |`)
+  const markdown = [
+    '# 样品复核', '', mark(
+      { r: 0, c: 0, rs: 1, cs: 2 }, { r: 1, c: 0, rs: 2, cs: 2 },
+      { r: 1, c: 2, rs: 2, cs: 1 }, { r: 3, c: 0, rs: 1, cs: 3 }
+    ), '', '| 项目 | 资料 | 分组 | 备注 |', '| --- | --- | --- | --- |',
+    '| **首件** | ![图标](sample.png) | 甲 | 通过 |',
+    '| $x^2$ | 尾条 | 乙 | 复测 |', '| 左 |  | 右 | 结束 |',
+    // Keep a complete row so Word cannot coalesce two always-spanned columns on save.
+    '| A | B | C | D |',
+    '', '## 连续记录', '', mark({ r: 1, c: 0, rs: lines.length, cs: 1 }), '',
+    '| 组号 | 左列 | 右列 |', '| --- | --- | --- |', ...lines, '', '结尾保留。', ''
+  ].join('\n')
+  await copyFile(new URL('../build/icons/48x48.png', import.meta.url), join(root, 'sample.png'))
+  await writeFile(note, markdown)
+  await open(0)
+  const original = await exportFromMenu('sample.docx', true)
+  await stopBuiltElectron(app)
+  checkWordTables(original, false, lines.length)
+  const before = await readFile(original)
+  const script = fileURLToPath(new URL('./lib/word-roundtrip.ps1', import.meta.url))
+  execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File', script, root],
+    { windowsHide: true, stdio: 'inherit' })
+  assert.deepEqual(await readFile(original), before)
+  assert.equal(await readFile(note, 'utf8'), markdown)
+  checkWordTables(join(root, 'edited.docx'), true, lines.length)
+  await checkWordPages(join(root, 'sample.pdf'), lines.length)
+  await checkWordPages(join(root, 'edited.pdf'), lines.length)
+  if (process.argv.includes('--keep-sample')) {
+    const samples = await mkdtemp(join(tmpdir(), 'quillmd-word-'))
+    for (const file of ['试验结果.md', 'sample.png', 'sample.docx', 'edited.docx', 'sample.pdf', 'edited.pdf']) {
+      await copyFile(join(root, file), join(samples, file))
+    }
+    console.log('Samples:', samples)
+  }
+  console.log('PASS', version, 'Word edit, save, reopen, merged spans and 216 labels across printed pages')
+}
+
+try {
+  if (process.argv.includes('--word-roundtrip')) await testWord()
+  else await testEditor()
 } finally {
   await stopBuiltElectron(app)
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })

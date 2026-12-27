@@ -35,6 +35,18 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 
 > 打包常见报错 `app-builder ... CANNOT_EXECUTE` 通常是 `dist/win-unpacked/HorseMD.exe` 被占用（有实例在跑）—— 先关掉所有 HorseMD 实例再打。
 
+### 在 Windows 上复测 Word 合并单元格
+
+先运行 `npm run build`，准备好本机 Pandoc。若它不在 PATH 中，可用 PowerShell 设置 `$env:QUILLMD_PANDOC` 为 `pandoc.exe` 的绝对路径。
+
+- `npm run test:pandoc-docx-tables-ui` 使用后台 Electron 从菜单导出，检查未保存编辑、保存重开及无效合并区域的回退提示。此项无需安装 Word。
+- `npm run test:word-roundtrip` 额外需要 Windows PowerShell 和已完成首次启动的桌面版 Word。此项单独运行，机器上已有 Word 进程时会停止。测试在独立离线配置中导出合成文档，用隐藏的 Word 实例编辑副本并保存，关闭后只读重开。原始 Markdown 和 DOCX 应逐字节保持不变。
+- 若需人工核对，运行 `npm run test:word-roundtrip -- --keep-sample`。成功后终端输出临时目录，内含 Markdown、配图、导出原件 `sample.docx`、编辑副本 `edited.docx` 及各自的 Word 打印版 PDF。
+
+第一张表检查合并表头、相邻合并区、空段、粗体、图片和原生公式。副本的「首件」前应多出 `EDIT-`。第二张表把第一列的 72 行合并，实际分页由 Word 决定。Word 的范围查询可能对整列返回同一个起始页，因此测试读取两份 PDF，要求首列跨页，三列共 216 个编号分别按序出现且各出现一次。不同列的段落可独立排版，无需在同一行换页。
+
+第一张表特意保留了一行无合并的单元格。实测 Word 16.0 在保存时可能折叠整张表中从未分开的两列，导致底层网格列数变化。保留完整行后，可以逐格核对导出和保存后的跨行、跨列范围。
+
 ### 打包配置（package.json → build）
 
 ```jsonc

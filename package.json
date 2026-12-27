@@ -54,6 +54,7 @@
     "test:svg-codeblock-ui": "node scripts/test-svg-codeblock-ui.mjs",
     "test:pandoc-export-ui": "node scripts/test-pandoc-export-ui.mjs",
     "test:pandoc-docx-tables-ui": "node scripts/test-pandoc-docx-tables-ui.mjs",
+    "test:word-roundtrip": "node scripts/test-pandoc-docx-tables-ui.mjs --word-roundtrip",
     "test:math-block-edit-ui": "node scripts/test-math-block-edit-ui.mjs",
     "test:sync-diagnostics": "node scripts/test-sync-diagnostics.mjs",
     "test:sync-report-ui": "node scripts/test-sync-report-ui.mjs",
