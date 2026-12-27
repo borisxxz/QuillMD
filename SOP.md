@@ -375,6 +375,8 @@ cd dist
 
 从 v0.0.4 起，平台任务在摘要规范化后运行 `node scripts/ci/prepare-update-feed.mjs <win|mac|linux> dist`。脚本直接读取各平台实际制品，用 SHA-512 和文件大小核验清单，补齐 Arch 包，并将摘要字段放在文件列表之前。该顺序可避免旧客户端把首项摘要误用于最后一个下载文件。
 
+从 v0.0.6 起，macOS 任务在上传前运行 `python3 -B scripts/ci/verify-mac-architectures.test.py` 和 `python3 -B scripts/ci/verify-mac-architectures.py`。后者核对 ARM64 和 x64 各自 ZIP、DMG 内的主程序及原生 Node 模块，包括归档内和解包目录中的模块。DMG 只在 GitHub 托管的 macOS 构建机上只读挂载。若检测到架构不符，先检查可选依赖是否带入了构建机自身的原生组件。
+
 镜像工具只接收尚未公开的 GitHub 草稿。恢复传输也必须复核全部附件，禁止用旧标签覆盖已经分发的版本。工作区中 CI 的 Windows 安装器、两个架构的 macOS DMG 和 ZIP、Debian 与 Arch 包均有独立校验记录。
 
 发布链：

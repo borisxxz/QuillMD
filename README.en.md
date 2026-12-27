@@ -19,8 +19,9 @@ renderer for iOS and Android, and the whole interface speaks both **English and 
 
 ## Features
 
-> This branch targets **v0.0.5**. See the [CHANGELOG](./CHANGELOG.md).
+> This branch targets **v0.0.6**. See the [CHANGELOG](./CHANGELOG.md).
 > Pandoc 2.14 or later exports native Word table merges. Each merged cell includes the original cell contents in row order, including text hidden in the editor.
+> Version 0.0.6 saves caption edits without requiring a resize. Word exports retain loaded local images, captions, line breaks in table cells and manual page breaks. A warning flags formatted images that could not be embedded.
 
 **Editing — everything Typora has**
 

@@ -5,9 +5,9 @@ description: 插入和编辑 GFM 表格，并在单元格内安全换行。
 
 # 表格
 
-<span class="version-badge">适用于 QuillMD v0.0.5</span>
+<span class="version-badge">适用于 QuillMD v0.0.6</span>
 
-v0.0.5 支持将合并区域导出为 [Word 合并单元格](../output/export-pandoc#导出-word-表格)。导出时，区域里暂时隐藏的其他单元格文字也会按原顺序写入。
+从 v0.0.5 起，合并区域可以导出为 [Word 合并单元格](../output/export-pandoc#导出-word-表格)。区域里暂时隐藏的其他单元格文字也会按原顺序写入。v0.0.6 还会保留普通单元格和合并单元格里的换行。
 
 ## 插入表格与默认自适应
 

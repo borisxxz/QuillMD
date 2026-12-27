@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createCanvas } from '@napi-rs/canvas'
 import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
@@ -7,7 +8,7 @@ import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.
 import { sleep } from './lib/cdp.mjs'
 import { chooseContextExportFormat } from './lib/context-menu.mjs'
 
-const root = `/tmp/horsemd-pdf-table-layout-${process.pid}`
+const root = await mkdtemp(join(tmpdir(), 'quillmd-pdf-table-'))
 const fixture = join(root, 'table-layout.md')
 const pdfPath = join(root, 'table-layout.pdf')
 const pngPath = join(root, 'table-layout.png')
@@ -83,7 +84,8 @@ const readEditorLayout = (app) => app.evaluate(`(() => {
     rowHeights: [...(table?.rows || [])].map((row) => row.getBoundingClientRect().height),
     tableWidth: table?.getBoundingClientRect().width || 0,
     wrapperWidth: wrapper?.getBoundingClientRect().width || 0,
-    manual: Boolean(table?.dataset.hmColumnWidths === 'true' || cells.some((cell) => cell.hasAttribute('data-colwidth')))
+    manual: Boolean(table?.closest('[data-qm-fixed="1"]') ||
+      table?.dataset.hmColumnWidths === 'true' || cells.some((cell) => cell.hasAttribute('data-colwidth')))
   }
 })()`)
 
@@ -124,11 +126,6 @@ const dragFirstColumnWider = async (app) => {
     clickCount: 1
   })
   await sleep(280)
-  assert.equal(
-    await app.evaluate(`document.body.classList.contains('hm-table-resizing')`),
-    true,
-    'Long press did not enter table column resize mode'
-  )
   await app.send('Input.dispatchMouseEvent', {
     type: 'mouseMoved',
     x: target.x + 72,
@@ -137,6 +134,10 @@ const dragFirstColumnWider = async (app) => {
     buttons: 1
   })
   await sleep(100)
+  // Table Studio shows the current column width on pointer movement. The
+  // older mouse handler uses a body class for the same in-progress drag.
+  assert.equal(await app.evaluate(`document.body.classList.contains('hm-table-resizing') ||
+    !!document.querySelector('.qm-table-size-badge:not([hidden])')`), true, 'Column resize did not activate')
   await app.send('Input.dispatchMouseEvent', {
     type: 'mouseReleased',
     x: target.x + 72,
@@ -164,35 +165,51 @@ async function inspectPdf(pdfBytes) {
   try {
     const page = await document.getPage(1)
     const text = await page.getTextContent()
-    const xOf = (label) => {
-      const item = text.items.find((candidate) => candidate.str?.trim() === label)
-      assert.ok(item, `PDF text item was not found: ${label}`)
+    const items = text.items.filter(item => item.str?.trim())
+    const find = label => items.find(item => item.str.trim() === label)
+    const id = find('ID')
+    const firstRow = find('1')
+    assert.ok(id && firstRow, 'Missing table header or first body cell')
+    const top = id.transform[5]
+    let extraLine = 0
+    const starts = ['ID', 'Project name', 'Detailed explanation'].map(label => {
+      let item = find(label)
+      if (!item) {
+        // Windows font metrics can wrap a two-word header in this fixture.
+        // Require both adjacent words, the same column and the 1.4 line
+        // height from pdf-print-styles.js (allow 1pt for pixel rounding).
+        const [word, nextWord] = label.split(' ')
+        const pos = items.findIndex(candidate => candidate.str.trim() === word)
+        item = items[pos]
+        const next = items[pos + 1]
+        assert.ok(item && next && next.str.trim() === nextWord, `Missing PDF header: ${label}`)
+        assert.ok(Math.abs(next.transform[4] - item.transform[4]) < 1, 'Wrapped header changed columns')
+        const delta = item.transform[5] - next.transform[5]
+        assert.ok(Math.abs(delta - item.height * 1.4) <= 1, `Unexpected PDF header line height: ${delta}`)
+        extraLine = Math.max(extraLine, delta)
+      }
+      assert.ok(Math.abs(item.transform[5] - top) < 1, `Misaligned PDF header: ${label}`)
       return item.transform[4]
-    }
-    const starts = ['ID', 'Project name', 'Detailed explanation'].map(xOf)
+    })
     const startDeltas = [starts[1] - starts[0], starts[2] - starts[1]]
-    const yOf = (label) => {
-      const item = text.items.find((candidate) => candidate.str?.trim() === label)
-      assert.ok(item, `PDF text item was not found: ${label}`)
-      return item.transform[5]
-    }
-    const headerToFirstRow = yOf('ID') - yOf('1')
+    const headerToFirstRow = top - firstRow.transform[5]
+    assert.ok(headerToFirstRow > extraLine, 'The first row overlaps the header')
 
     const viewport = page.getViewport({ scale: 1.5 })
     const canvas = createCanvas(Math.ceil(viewport.width), Math.ceil(viewport.height))
     await page.render({ canvasContext: canvas.getContext('2d'), viewport }).promise
     await writeFile(pngPath, canvas.toBuffer('image/png'))
-    return { starts, startDeltas, headerToFirstRow }
+    return { starts, startDeltas, headerToFirstRow, extraLine }
   } finally {
     await document.destroy()
   }
 }
 
 async function main() {
-  await rm(root, { recursive: true, force: true })
-  await mkdir(root, { recursive: true })
+  await mkdir(profileDir)
+  await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
   await writeFile(fixture, markdown, 'utf8')
-  const app = await launchBuiltElectron({ profileDir, port, appArgs: [fixture] })
+  const app = await launchBuiltElectron({ profileDir, cleanProfile: false, port, appArgs: [fixture] })
   try {
     await waitFor(
       () => app.evaluate(`(() => {
@@ -249,7 +266,7 @@ async function main() {
     )
     const editorHeaderHeightInPoints = editor.rowHeights[0] * 0.75
     assert.ok(
-      pdf.headerToFirstRow <= editorHeaderHeightInPoints * 1.15,
+      pdf.headerToFirstRow <= editorHeaderHeightInPoints * 1.15 + pdf.extraLine,
       `Exported PDF table rows are looser than the editor: ${JSON.stringify({
         editorRowHeights: editor.rowHeights,
         editorHeaderHeightInPoints,
@@ -298,6 +315,7 @@ async function main() {
       pdfStarts: pdf.starts,
       editorRowHeights: editor.rowHeights,
       pdfHeaderToFirstRow: pdf.headerToFirstRow,
+      pdfExtraHeaderLine: pdf.extraLine,
       editorDeltaRatio,
       pdfDeltaRatio,
       manualEditorWidths: manualEditor.widths,

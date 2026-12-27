@@ -12,9 +12,9 @@ head:
 
 # QuillMD 使用教程
 
-[v0.0.5](./getting-started/download) 支持将表格导出为 [Word 原生合并单元格](./output/export-pandoc#导出-word-表格)，并保留合并区域内各格的内容。界面截图沿用 v0.0.3 的实拍基线。
+[v0.0.6](./getting-started/download) 修复图片题注保存问题。导出 Word 时会保留[排版图片、题注与分页](./output/export-pandoc#图片与分页)，以及[合并单元格](./output/export-pandoc#导出-word-表格)中的换行。界面截图沿用 v0.0.3 的实拍基线。
 
-<span class="version-badge">适用于 QuillMD v0.0.5</span>
+<span class="version-badge">适用于 QuillMD v0.0.6</span>
 
 这套教程面向第一次使用 QuillMD 的用户，也可以在需要时作为功能手册查询。你不需要预先了解 Markdown，可以从安装开始，按照左侧目录逐步完成。
 

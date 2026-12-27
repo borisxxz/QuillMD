@@ -52,6 +52,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 
 ### 打包配置（package.json → build）
 
+桌面端 PDF 预览的 `components/pdf-export/pdf-js.js` 在构建时引入 PDF.js 和工作线程，由 Vite 打包这两个资源。移动端由 `App.jsx` 的 `__MOBILE_BUILD__` 分支排除 PDF 导出中心。`pdfjs-dist` 保留为开发依赖，供构建和 Node 端 PDF 测试使用。这样 electron-builder 不会再从生产依赖树打入它可选的 Node 画布二进制。跨架构打包时，应检查两个 macOS 安装包各自的原生组件，并确认预览能显示页面。
+
 ```jsonc
 "build": {
   "appId": "com.horsemd.app",

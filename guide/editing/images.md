@@ -5,7 +5,7 @@ description: 在 QuillMD 中粘贴、拖入和上传图片，并配置自定义�
 
 # 图片与图床
 
-<span class="version-badge">适用于 QuillMD v0.0.3</span>
+<span class="version-badge">适用于 QuillMD v0.0.6</span>
 
 ## 插入图片
 

@@ -66,3 +66,7 @@
 ## 2026-12-27 · v0.0.5
 
 表格与 Pandoc 导出页说明原生 Word 合并、隐藏文字的输出顺序和普通网格回退。原有界面截图保留 v0.0.3 标注。运行 `npm run test:document-export` 检查合并和回退。安装 Pandoc 后先运行 `npm run build`，再执行 `npm run test:pandoc-docx-tables-ui` 验证保存、重新打开、Word 导出和提示。可用环境变量 `QUILLMD_PANDOC` 指定本地可执行文件的绝对路径。
+
+## 2026-12-28 · v0.0.6
+
+图片、表格与 Pandoc 导出页补充题注编辑、单元格换行、手动分页和缺图提示。下载页同步桌面安装包名称，截图继续标注 v0.0.3。运行 `npm run test:pandoc-docx-tables-ui` 验证未保存导出、保存重开及缺图时的文字保留。装有桌面版 Word 的 Windows 环境可运行 `npm run test:word-roundtrip` 核对编辑前后的图片尺寸、特殊字符题注、手动换行、分页和跨页合并单元格，操作见[开发与测试说明](./development.md#在-windows-上复测-word-合并单元格)。

@@ -137,6 +137,12 @@ jobs:
       - name: Verify package bytes and prepare the complete desktop feed
         run: node scripts/ci/prepare-update-feed.mjs ${{ matrix.platform }} dist
 
+      - name: Verify macOS executable and native module architectures
+        if: matrix.platform == 'mac'
+        run: |
+          python3 -B scripts/ci/verify-mac-architectures.test.py
+          python3 -B scripts/ci/verify-mac-architectures.py
+
       # NSIS installers fail on some Windows configurations (including the
       # 3.04 System.dll crash above). Ship a portable zip alongside the
       # installer so Windows always has an installer-free path.

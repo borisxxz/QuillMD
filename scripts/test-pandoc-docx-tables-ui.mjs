@@ -217,7 +217,20 @@ async function testCaption() {
   for (const type of ['mousePressed', 'mouseReleased']) {
     await app.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 })
   }
+  // After the caption popover closes, let the editor adopt the mouse
+  // selection before End. A late selectionchange can reset it to offset 0.
+  const cellPrefix = () => app.evaluate(`(() => {
+    const selection = window.getSelection()
+    const cell = selection.anchorNode?.parentElement?.closest('td')
+    if (!selection.isCollapsed || cell?.textContent !== '10') return null
+    const range = document.createRange()
+    range.selectNodeContents(cell)
+    range.setEnd(selection.anchorNode, selection.anchorOffset)
+    return range.toString()
+  })()`)
+  await waitFor(async () => (await cellPrefix()) !== null, 'caret in the reading cell')
   await pressKey(app.send, { key: 'End' })
+  await waitFor(async () => (await cellPrefix()) === '10', 'caret after 10')
   await pressKey(app.send, { key: 'Enter', text: '\r' })
   await typeTextLikeUser(app.send, '20')
   await waitFor(() => app.evaluate(`[...document.querySelectorAll('.ProseMirror td')]
