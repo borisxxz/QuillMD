@@ -1,4 +1,4 @@
-// Pure parser/serializer for Word-style image layout & sizing in Markdown.
+// Shared parser/serializer for Word-style image layout & sizing in Markdown.
 //
 // Default (unmodified) images stay standard Markdown: `![alt](src "caption")`.
 // Once the user resizes, unlocks aspect ratio, changes alignment/wrap, or adds
@@ -154,6 +154,7 @@ export function isPlainDefaultImageLayout(layout) {
   if (!layout) return true
   const align = layout.align || 'left'
   return (
+    !layout.caption &&
     !layout.width &&
     !layout.height &&
     align === 'left' &&

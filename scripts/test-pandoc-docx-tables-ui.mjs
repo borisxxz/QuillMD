@@ -10,13 +10,14 @@ import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.
 import { sleep } from './lib/cdp.mjs'
 import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
 import { serializeTableMetaComment } from '../src/renderer/src/lib/table-layout.js'
+import { serializeImageHtml } from '../src/shared/image-layout.js'
+import { PAGE_BREAK_HTML } from '../src/shared/word-layout.js'
 
 const pandoc = process.env.QUILLMD_PANDOC || 'pandoc'
 const invoke = (...args) => execFileSync(pandoc, args, { windowsHide: true, encoding: 'utf8', timeout: 30000 })
 const version = invoke('--version').split('\n')[0].trim()
 const root = await mkdtemp(join(tmpdir(), 'quillmd 表格 [Word] '))
 const port = 16000 + Math.floor(Math.random() * 2000)
-const inspector = port + 3000
 const note = join(root, '试验结果.md')
 const marker = serializeTableMetaComment({ merges: [{ r: 1, c: 0, rs: 2, cs: 2 }] })
 const source = [
@@ -62,7 +63,11 @@ async function mainEval(expression) {
 }
 
 let app
+let inspector
 async function open(index) {
+  // Each cold start has its own inspector so fetch cannot reuse a socket
+  // from the Electron process that just exited.
+  inspector = port + 3000 + index
   const profileDir = join(root, 'profile-' + index)
   await mkdir(profileDir)
   await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
@@ -82,7 +87,7 @@ function textRuns(node) {
   return node?.c ? textRuns(node.c) : []
 }
 
-async function exportFromMenu(file, merged) {
+async function exportFromMenu(file, expectedWarning = null) {
   const before = await readFile(note, 'utf8')
   const destination = join(root, file)
   const clicked = await mainEval(`(() => {
@@ -110,8 +115,8 @@ async function exportFromMenu(file, merged) {
       warning: box.querySelector('p.warning')?.textContent || '', text: box.innerText }
   })()`), 'Word export result')
   assert.equal(status.file, file, status.text)
-  if (merged) assert.equal(status.warning, '')
-  else assert.match(status.warning, /原始网格|original grid/)
+  if (expectedWarning) assert.match(status.warning, expectedWarning)
+  else assert.equal(status.warning, '', status.text)
   assert.equal(await readFile(note, 'utf8'), before)
   await app.evaluate(`document.querySelector('.hm-pandoc-status-actions button').click()`)
   await waitFor(() => app.evaluate(`!document.querySelector('.hm-pandoc-status')`), 'closed export dialog')
@@ -119,7 +124,7 @@ async function exportFromMenu(file, merged) {
 }
 
 async function exportWord(file, merged) {
-  const destination = await exportFromMenu(file, merged)
+  const destination = await exportFromMenu(file, merged ? null : /原始网格|original grid/)
   const doc = JSON.parse(invoke('-f', 'docx', '-t', 'json', destination))
   const tbl = doc.blocks.find(block => block.t === 'Table')
   assert.equal(tbl.c[2].length, 3)
@@ -169,8 +174,110 @@ async function testEditor() {
   console.log('PASS', version, 'Word cells, rich save/reopen, preserved source and visible grid fallback')
 }
 
+async function openCaption(selector) {
+  await waitFor(() => app.evaluate(`document.querySelector('${selector}')?.naturalWidth > 0`), 'loaded image')
+  await app.evaluate(`document.querySelector('${selector}').click()`)
+  await app.evaluate(`[...document.querySelectorAll('.qm-img-toolbar button')]
+    .find(button => /题注|Caption/.test(button.title)).click()`)
+  await waitFor(() => app.evaluate(`document.activeElement.matches('.qm-img-caption-pop input')`), 'caption field')
+}
+
+async function editCaption(selector, suffix, expected, confirmWithButton = false) {
+  await openCaption(selector)
+  await pressKey(app.send, { key: 'End' })
+  await typeTextLikeUser(app.send, suffix)
+  if (confirmWithButton) await app.evaluate(`document.querySelector('.qm-img-caption-pop button').click()`)
+  else await pressKey(app.send, { key: 'Enter' })
+  await waitFor(() => app.evaluate(`document.querySelector('.qm-img-caption')?.textContent === ${JSON.stringify(expected)}
+    && !!document.querySelector('.hm-save-fab')`), 'unsaved caption')
+}
+
+async function saveExact(expected) {
+  await app.evaluate(`document.querySelector('.hm-save-fab').click()`)
+  await waitFor(() => app.evaluate(`!document.querySelector('.hm-save-fab')`), 'saved image note')
+  assert.equal(await readFile(note, 'utf8'), expected)
+}
+
+async function testCaption() {
+  const plain = '![ALT-A](sample.png)'
+  const noteText = ['# 图片', '', plain, '', '| 样品 | 读数 |', '| --- | --- |',
+    '| 温度 | 10 |', '', '结尾保留。', ''].join('\n')
+  const formatted = (caption, src = 'sample.png') => noteText.replace(plain,
+    serializeImageHtml({ src, alt: 'ALT-A', caption })).replace('10 |', '10<br>20 |')
+  await copyFile(new URL('../build/icons/48x48.png', import.meta.url), join(root, 'sample.png'))
+  await writeFile(note, noteText)
+  await open(3)
+  const caption = '图片 & <校对> "甲"'
+  await editCaption('.ProseMirror .milkdown-image-block img', caption, caption)
+  const point = await app.evaluate(`(() => {
+    const cell = [...document.querySelectorAll('.ProseMirror td')].find(td => td.textContent === '10')
+    const r = cell.getBoundingClientRect()
+    return { x: r.left + 8, y: r.top + r.height / 2 }
+  })()`)
+  for (const type of ['mousePressed', 'mouseReleased']) {
+    await app.send('Input.dispatchMouseEvent', { type, ...point, button: 'left', clickCount: 1 })
+  }
+  await pressKey(app.send, { key: 'End' })
+  await pressKey(app.send, { key: 'Enter', text: '\r' })
+  await typeTextLikeUser(app.send, '20')
+  await waitFor(() => app.evaluate(`[...document.querySelectorAll('.ProseMirror td')]
+    .some(td => td.textContent === '1020' && td.querySelector('br'))`), 'typed cell break')
+  const file = await exportFromMenu('未保存题注.docx')
+  const exported = JSON.parse(invoke('-f', 'docx', '-t', 'json', file))
+  assert.ok(exported.blocks.some(block => block.c?.[0]?.t === 'Image'))
+  assert.ok(exported.blocks.some(block => textRuns(block).join('') === caption.replaceAll(' ', '')))
+  const row = exported.blocks.find(block => block.t === 'Table').c[4][0][3][0]
+  assert.equal(row[1][1][4][0].c[1].t, 'LineBreak')
+  assert.equal(await readFile(note, 'utf8'), noteText)
+  await saveExact(formatted(caption))
+  await stopBuiltElectron(app)
+  await open(4)
+  await editCaption('.ProseMirror .qm-img-stage img', '修订', caption + '修订', true)
+  await saveExact(formatted(caption + '修订'))
+  await openCaption('.ProseMirror .qm-img-stage img')
+  await app.evaluate(`document.activeElement.select()`)
+  await pressKey(app.send, { key: 'Backspace' })
+  await pressKey(app.send, { key: 'Enter' })
+  await waitFor(() => app.evaluate(`!!document.querySelector('.hm-save-fab') &&
+    !!document.querySelector('.ProseMirror .milkdown-image-block img')`), 'cleared caption')
+  await saveExact(noteText.replace('10 |', '10<br>20 |'))
+  await stopBuiltElectron(app)
+  // The isolated profile is offline. Neither unavailable local images nor
+  // external URLs should be passed to the Word writer as new file targets.
+  const remote = serializeImageHtml({
+    src: 'https://images.invalid/unavailable.png', alt: 'ALT-B', caption: '网络图片说明'
+  })
+  await writeFile(note, formatted(caption, 'missing.png').replace('结尾保留。', remote + '\n\n结尾保留。'))
+  await open(5)
+  const missing = await exportFromMenu('缺失图片.docx', /排版图片|formatted images/)
+  const fallback = JSON.parse(invoke('-f', 'docx', '-t', 'json', missing))
+  assert.ok(fallback.blocks.some(block => textRuns(block).join('') === caption.replaceAll(' ', '')))
+  for (const label of ['ALT-A', 'ALT-B', '网络图片说明', '结尾保留。']) {
+    assert.ok(fallback.blocks.some(block => textRuns(block).join('') === label))
+  }
+  assert.ok(!JSON.stringify(fallback).includes('"Image"'))
+  await stopBuiltElectron(app)
+  const batch = Array.from({ length: 25 }, (_, i) => ({
+    src: i % 5 ? 'sample.png' : 'missing.png', alt: 'ALT-' + i, caption: 'CAP-' + i, width: '48px'
+  }))
+  await writeFile(note, noteText.replace(plain, batch.map(serializeImageHtml).join('\n\n')))
+  await open(6)
+  const mixed = await exportFromMenu('部分缺图.docx', /排版图片|formatted images/)
+  const { blocks } = JSON.parse(invoke('-f', 'docx', '-t', 'json', mixed))
+  const labels = blocks.filter(b => b.t === 'Para').map(b => textRuns(b).join(''))
+  assert.equal(blocks.filter(b => b.c?.[0]?.t === 'Image').length, 20)
+  assert.deepEqual(labels, [...batch.flatMap(item => [item.alt, item.caption]), '结尾保留。'])
+  console.log('PASS caption edit/clear, typed cell break, unsaved export, reopen, 25 captions including 5 missing images')
+}
+
+const layoutCaption = '图 1 & <校对> "完成" [x] $x^2$'
+const layoutPath = '图片 & 1.png'
+
 function checkWordTables(file, edited, count) {
   const doc = JSON.parse(invoke('-f', 'docx', '-t', 'json', file))
+  const media = doc.blocks.filter(block => block.t === 'Para' && block.c[0]?.t === 'Image')
+  assert.deepEqual(media.map(block => textRuns(block).join('')), ['首图', '次图'])
+  assert.ok(doc.blocks.some(block => textRuns(block).join('') === layoutCaption.replaceAll(' ', '')))
   const tables = doc.blocks.filter(block => block.t === 'Table').map(block => block.c)
   assert.equal(tables.length, 2)
   const [short, long] = tables
@@ -183,9 +290,11 @@ function checkWordTables(file, edited, count) {
   assert.deepEqual(paragraphs.map(p => p.c[0].t), ['Strong', 'Image', 'Math', 'Str'])
   assert.match(paragraphs[2].c[0].c[1], /^x\^(2|\{2\})$/)
   assert.deepEqual(rows.map(row => row.map(cell => textRuns(cell).join('').replaceAll('\u200b', ''))), [
-    ['项目资料', '分组', '备注'], [edited ? 'EDIT-首件图标尾条' : '首件图标尾条', '甲乙', '通过'],
+    ['项目资料', '分组', '备注'], [edited ? 'EDIT-首件续图标尾条' : '首件续图标尾条', '甲乙', '1020'],
     ['复测'], ['左右', '结束'], ['A', 'B', 'C', 'D']
   ])
+  assert.equal(paragraphs[0].c[1].t, 'LineBreak')
+  assert.equal(rows[1][2][4][0].c[1].t, 'LineBreak')
   const body = long[4][0][3]
   assert.equal(body.length, count)
   assert.deepEqual(body[0][1][0].slice(2, 4), [count, 1])
@@ -204,11 +313,15 @@ async function checkWordPages(file, count) {
   const pdf = await getDocument({ data: Uint8Array.from(await readFile(file)) }).promise
   try {
     const pages = []
+    const sections = []
     for (let i = 1; i <= pdf.numPages; i++) {
       const page = await pdf.getPage(i)
       const text = (await page.getTextContent()).items.map(item => item.str).join('')
+      sections.push(text.replace(/\s/g, ''))
       pages.push(text.match(/[GLR]\d+/g) || [])
     }
+    assert.ok(sections[0].includes('SECTIONONE'))
+    assert.ok(sections[1].includes('SECTIONTWO'), 'missing explicit page break')
     assert.ok(pages.filter(labels => labels.some(label => label.startsWith('G'))).length > 1)
     for (const prefix of ['G', 'L', 'R']) {
       assert.deepEqual(pages.flat().filter(label => label.startsWith(prefix)),
@@ -228,17 +341,24 @@ async function testWord() {
       { r: 0, c: 0, rs: 1, cs: 2 }, { r: 1, c: 0, rs: 2, cs: 2 },
       { r: 1, c: 2, rs: 2, cs: 1 }, { r: 3, c: 0, rs: 1, cs: 3 }
     ), '', '| 项目 | 资料 | 分组 | 备注 |', '| --- | --- | --- | --- |',
-    '| **首件** | ![图标](sample.png) | 甲 | 通过 |',
+    '| **首件**<br>续 | ![图标](sample.png) | 甲 | 10<br>20 |',
     '| $x^2$ | 尾条 | 乙 | 复测 |', '| 左 |  | 右 | 结束 |',
     // Keep a complete row so Word cannot coalesce two always-spanned columns on save.
     '| A | B | C | D |',
+    '', serializeImageHtml({ src: layoutPath, alt: '首图', align: 'center', width: '80px' }),
+    '', serializeImageHtml({ src: layoutPath, alt: '次图', caption: layoutCaption,
+      align: 'float-right', aspectLocked: false, width: '96px', height: '48px' }),
+    // A single newline makes the GFM reader group the next line into the
+    // HTML block. Both the break and the text must reach the printed page.
+    '', 'SECTIONONE', '', PAGE_BREAK_HTML, 'SECTIONTWO',
     '', '## 连续记录', '', mark({ r: 1, c: 0, rs: lines.length, cs: 1 }), '',
     '| 组号 | 左列 | 右列 |', '| --- | --- | --- |', ...lines, '', '结尾保留。', ''
   ].join('\n')
   await copyFile(new URL('../build/icons/48x48.png', import.meta.url), join(root, 'sample.png'))
+  await copyFile(join(root, 'sample.png'), join(root, layoutPath))
   await writeFile(note, markdown)
   await open(0)
-  const original = await exportFromMenu('sample.docx', true)
+  const original = await exportFromMenu('sample.docx')
   await stopBuiltElectron(app)
   checkWordTables(original, false, lines.length)
   const before = await readFile(original)
@@ -252,17 +372,21 @@ async function testWord() {
   await checkWordPages(join(root, 'edited.pdf'), lines.length)
   if (process.argv.includes('--keep-sample')) {
     const samples = await mkdtemp(join(tmpdir(), 'quillmd-word-'))
-    for (const file of ['试验结果.md', 'sample.png', 'sample.docx', 'edited.docx', 'sample.pdf', 'edited.pdf']) {
+    for (const file of ['试验结果.md', 'sample.png', layoutPath, 'sample.docx', 'edited.docx', 'sample.pdf', 'edited.pdf']) {
       await copyFile(join(root, file), join(samples, file))
     }
     console.log('Samples:', samples)
   }
-  console.log('PASS', version, 'Word edit, save, reopen, merged spans and 216 labels across printed pages')
+  console.log('PASS', version, 'Word edit, save, reopen, merged spans, captions, page and line breaks, 216 printed labels')
 }
 
 try {
   if (process.argv.includes('--word-roundtrip')) await testWord()
-  else await testEditor()
+  else {
+    await testEditor()
+    await stopBuiltElectron(app)
+    await testCaption()
+  }
 } finally {
   await stopBuiltElectron(app)
   await rm(root, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 })

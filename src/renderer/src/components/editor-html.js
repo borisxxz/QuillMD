@@ -1,7 +1,7 @@
 // Raw-HTML rendering for Milkdown's `html` node + block-type conversion.
 import { loadKatex } from '../lib/katex-lazy.js'
 import { convertHtmlSpans } from './editor-html-span.js'
-import { isManagedImageHtml } from '../lib/image-layout.js'
+import { isManagedImageHtml } from '../../../shared/image-layout.js'
 import { isTableMetaComment } from '../lib/table-layout.js'
 import { isBlockStyleComment, isPageBreakHtml, isTocComment } from '../lib/block-layout.js'
 import { renderManagedImageNodeView } from './editor-image-controls.js'

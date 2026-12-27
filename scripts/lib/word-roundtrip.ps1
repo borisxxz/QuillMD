@@ -44,6 +44,16 @@ try {
             if ($cell.InlineShapes.Count -ne 1 -or $cell.OMaths.Count -ne 1) {
                 throw 'Expected an embedded image and an equation in the merged cell'
             }
+            if (!$cell.Text.Contains([string][char]11) -or !$doc.Content.Text.Contains("10$([char]11)20")) {
+                throw 'Missing Word line break in the merged or ordinary cell'
+            }
+            if ($doc.InlineShapes.Count -ne 3) { throw 'Missing formatted images' }
+            $square = $doc.InlineShapes.Item(2)
+            $wide = $doc.InlineShapes.Item(3)
+            if ([math]::Abs($square.Width - 60) -gt 1 -or [math]::Abs($square.Height - 60) -gt 1 -or
+                [math]::Abs($wide.Width - 72) -gt 1 -or [math]::Abs($wide.Height - 36) -gt 1) {
+                throw 'Unexpected image dimensions in points'
+            }
             # Pandoc omits empty paragraphs on readback. Check their position in Word.
             $blank = $doc.Tables.Item(1).Cell(4, 1).Range.Paragraphs
             if ($blank.Count -ne 3 -or $blank.Item(2).Range.Text.Trim()) { throw 'Missing blank paragraph' }
@@ -51,7 +61,7 @@ try {
             $path = [IO.Path]::Combine($Folder, $pdf)
             if ([IO.File]::Exists($path)) { throw 'Unexpected existing PDF' }
             $doc.ExportAsFixedFormat($path, 17, $false, 0, 0, 1, 1, 0, $false) # PDF without document properties
-            Write-Output "Reopened=$reopen, $($doc.ComputeStatistics(2)) pages, image and equation present"
+            Write-Output "Reopened=$reopen, $($doc.ComputeStatistics(2)) pages, 3 images, equation and line breaks present"
             if ($reopen) {
                 if (!$cell.Text.StartsWith('EDIT-')) { throw 'Edit was not persisted' }
             } else {

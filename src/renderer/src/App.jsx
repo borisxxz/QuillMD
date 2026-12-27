@@ -553,7 +553,7 @@ export default function App() {
     pandocExportState,
     requestPandocExport,
     dismissPandocExport
-  } = usePandocExport()
+  } = usePandocExport({ editorApis, waitForEditorApi })
 
   const getExportSourceForTab = useCallback(async (id) => {
     const api = editorApis.current[id]

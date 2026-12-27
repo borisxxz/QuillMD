@@ -769,7 +769,7 @@ export function useFileOps({
       format,
       defaultName: tab.title || 'Untitled',
       sourcePath: tab.path || null
-    })
+    }, tab)
   }, [resolveExportTab, getMarkdownForTab, requestPandocExport])
 
   // --------- auto-reload open files edited by external programs ----------

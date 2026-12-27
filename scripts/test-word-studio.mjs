@@ -6,7 +6,7 @@ import {
   isPlainDefaultImageLayout,
   parseImageHtml,
   serializeImageHtml
-} from '../src/renderer/src/lib/image-layout.js'
+} from '../src/shared/image-layout.js'
 import {
   expandTableMerge,
   findMergeAt,
@@ -100,6 +100,7 @@ assert.equal(parsedFree.caption, 'Figure 1')
 assert.equal(parseImageHtml('<img src="javascript:alert(1)" />'), null, 'rejects javascript: src')
 assert.equal(isPlainDefaultImageLayout({ src: 'a.png', align: 'left', width: '', height: '', radius: 0, border: false, shadow: false }), true)
 assert.equal(isPlainDefaultImageLayout({ src: 'a.png', align: 'center' }), false)
+assert.equal(isPlainDefaultImageLayout({ src: 'a.png', caption: '独立题注' }), false)
 
 const lockedBox = computeResizedImageBox({ handle: 'se', startWidth: 400, startHeight: 200, dx: 100, dy: -50, aspectLocked: true, naturalRatio: 2 })
 assert.deepEqual(lockedBox, { width: 500, height: 250 })

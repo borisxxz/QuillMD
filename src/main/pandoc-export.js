@@ -106,7 +106,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
     return { ok: true, ...selected, custom: true }
   }
 
-  const exportDocument = async ({ markdown, format, defaultName, sourcePath, figures = [] } = {}) => {
+  const exportDocument = async ({ markdown, format, defaultName, sourcePath, figures = [], wordImages } = {}) => {
     const descriptor = PANDOC_FORMATS[format]
     if (!descriptor) return { ok: false, code: 'unsupported-format', error: 'Unsupported Pandoc format.' }
     const content = String(markdown || '')
@@ -155,7 +155,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
         figureCount = applied.count
       }
       // Both passes share the original timeout, offline policy and resource
-      // search path. Only annotated Word tables need a JSON read pass.
+      // search path. Word layout and table annotations share a JSON read pass.
       const deadline = performance.now() + 120000
       const env = isOffline() ? buildOfflineSubprocessEnv(process.env) : process.env
       const convert = (outputPath, { json, to = descriptor.to, outputLimit } = {}) => {
@@ -178,7 +178,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
       const result = format === 'docx'
         ? await writeWordDocument(input, detected.version, {
           read: outputLimit => convert('-', { to: 'json', outputLimit }),
-          write
+          write, images: wordImages
         })
         : await write()
       if (result.timedOut) return { ok: false, code: 'timeout', error: 'Pandoc timed out after 2 minutes.' }
@@ -196,6 +196,7 @@ export function createPandocExportService({ getMainWindow, getUserDataPath = () 
         mathUnsupported: !detected.mathDollars,
         figures: figureCount,
         tableMergeFallback: !!result.tableMergeFallback,
+        wordLayoutWarning: result.wordLayoutWarning,
         warning: summarizePandocStderr(result.stderr)
       }
     } catch (error) {

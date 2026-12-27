@@ -11,7 +11,7 @@ import {
   normalizeDimension,
   parseImageHtml,
   serializeImageHtml
-} from '../lib/image-layout.js'
+} from '../../../shared/image-layout.js'
 import { isRelativePath, resolveToFileUrl } from './editor-images.js'
 
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
@@ -452,7 +452,7 @@ export function renderManagedImageNodeView(value, view, getPos, options = {}) {
   let toolbarEl = null
   let selected = false
 
-  const commitLayout = (nextLayout) => {
+  const commitLayout = (nextLayout, reset = false) => {
     if (canEdit && !canEdit()) return
     const pos = typeof getPos === 'function' ? getPos() : null
     if (!Number.isFinite(pos)) return
@@ -460,7 +460,7 @@ export function renderManagedImageNodeView(value, view, getPos, options = {}) {
     const htmlType = state.schema.nodes.html
     if (!htmlType) return
     onEdit?.()
-    if (alone && isPlainDefaultImageLayout(nextLayout) && state.schema.nodes['image-block']) {
+    if (alone && (reset || isPlainDefaultImageLayout(nextLayout)) && state.schema.nodes['image-block']) {
       const $pos = state.doc.resolve(pos)
       if ($pos.parent.type.name === 'paragraph' && $pos.parent.childCount === 1) {
         const paraPos = $pos.before($pos.depth)
@@ -491,7 +491,7 @@ export function renderManagedImageNodeView(value, view, getPos, options = {}) {
       radius: 0,
       border: false,
       shadow: false
-    })
+    }, true)
   }
 
   // 8 resize handles (corners + edges)
@@ -675,7 +675,16 @@ export function mountPlainImageLayoutControls({ host, getView, onEdit, canEdit, 
     if (!htmlType || !paraType) return
     const curNode = state.doc.nodeAt(found.pos)
     if (!curNode || curNode.type.name !== 'image-block') return
-    if (isPlainDefaultImageLayout(nextLayout)) return
+    if (isPlainDefaultImageLayout({ ...nextLayout, caption: '' })) {
+      // Clearing an existing Markdown title keeps the original alt text.
+      const { alt, caption } = curNode.attrs
+      if (nextLayout.caption === (caption === alt ? '' : caption)) return
+      if (!nextLayout.caption) {
+        onEdit?.()
+        view.dispatch(state.tr.setNodeMarkup(found.pos, null, { ...curNode.attrs, caption: alt }))
+        return
+      }
+    }
     onEdit?.()
     const htmlStr = serializeImageHtml(nextLayout)
     const para = paraType.create(null, htmlType.create({ value: htmlStr }))

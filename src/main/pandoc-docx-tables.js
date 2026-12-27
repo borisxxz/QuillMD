@@ -1,4 +1,5 @@
 import { MAX_TABLE_MERGES, readTableMetaComment } from '../shared/table-meta.js'
+import { applyWordLayout, hasWordLayout } from './pandoc-docx-layout.js'
 
 // JSON is substantially larger than the Markdown. Keep this optional step
 // bounded; documents can still go through the ordinary streaming export.
@@ -61,7 +62,7 @@ function mergeTable(table, merges) {
   return true
 }
 
-function transform(doc) {
+function mergeTables(doc) {
   const pending = [doc.blocks]
   let changed = false
   let fallback = false
@@ -81,36 +82,48 @@ function transform(doc) {
       else fallback = true
     }
   }
-  return { json: changed ? JSON.stringify(doc) : null, fallback }
+  return { changed, fallback }
 }
 
-async function prepareWordTables(markdown, version, read) {
-  if (!hasMergeMarker(markdown)) return { json: null, fallback: false }
-  const plain = { json: null, fallback: true }
-  if (!supportsWordSpans(version) || Buffer.byteLength(markdown) > MAX_AST_BYTES) return plain
+async function prepareWordDocument(markdown, version, read, images) {
+  const merges = hasMergeMarker(markdown)
+  const layout = hasWordLayout(markdown)
+  if (!merges && !layout) return { json: null, fallback: false }
+  const plain = { json: null, fallback: merges, warning: layout ? 'fallback' : null }
+  const spans = supportsWordSpans(version)
+  if ((!layout && !spans) || Buffer.byteLength(markdown) > MAX_AST_BYTES) return plain
   try {
     const result = await read(MAX_AST_BYTES + 1)
     if (result.timedOut || result.code !== 0 || Buffer.byteLength(result.stdout) > MAX_AST_BYTES) return plain
-    const layout = transform(JSON.parse(result.stdout))
-    return { ...layout, stderr: layout.json ? result.stderr : '' }
+    const doc = JSON.parse(result.stdout)
+    const tables = merges && spans ? mergeTables(doc) : { changed: false, fallback: merges }
+    const content = layout ? applyWordLayout(doc.blocks, images) : { changed: false, warning: null }
+    const json = tables.changed || content.changed ? JSON.stringify(doc) : null
+    return {
+      json, stderr: json ? result.stderr : '',
+      fallback: tables.fallback, warning: content.warning,
+      merged: tables.changed, formatted: content.changed
+    }
   } catch {
     // The untouched GFM is the safe fallback for incompatible readers.
     return plain
   }
 }
 
-export async function writeWordDocument(markdown, version, { read, write }) {
-  const tables = await prepareWordTables(markdown, version, read)
-  let result = await write(tables.json)
-  if (tables.json && !result.timedOut && result.code !== 0) {
+export async function writeWordDocument(markdown, version, { read, write, images }) {
+  const doc = await prepareWordDocument(markdown, version, read, images)
+  let result = await write(doc.json)
+  if (doc.json && !result.timedOut && result.code !== 0) {
     // Each writer attempt owns a new staging directory. A failed JSON write
     // cannot leave a partial file for the ordinary GFM conversion to install.
     result = await write(null)
-    return { ...result, tableMergeFallback: true }
+    return { ...result, tableMergeFallback: doc.merged || doc.fallback,
+      wordLayoutWarning: doc.formatted ? 'fallback' : doc.warning }
   }
   return {
     ...result,
-    tableMergeFallback: tables.fallback,
-    stderr: [tables.stderr, result.stderr].filter(Boolean).join('\n')
+    tableMergeFallback: doc.fallback,
+    wordLayoutWarning: doc.warning,
+    stderr: [doc.stderr, result.stderr].filter(Boolean).join('\n')
   }
 }

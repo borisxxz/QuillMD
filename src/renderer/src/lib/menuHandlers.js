@@ -171,7 +171,7 @@ export function createMenuHandlers({
       format,
       defaultName: tab?.title || 'Untitled',
       sourcePath: tab?.path || null
-    })
+    }, tab)
   }
   const handlers = {
     home: () => {

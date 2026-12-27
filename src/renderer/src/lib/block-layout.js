@@ -12,7 +12,7 @@ const PAGE_BREAK_RE = /^\s*<div\b[^>]*(?:class\s*=\s*["'][^"']*\bqm-page-break\b
 
 export const BLOCK_ALIGNS = ['left', 'center', 'right', 'justify']
 
-export const PAGE_BREAK_HTML = '<div class="qm-page-break" style="page-break-after: always; break-after: page;"></div>'
+export { PAGE_BREAK_HTML } from '../../../shared/word-layout.js'
 export const TOC_COMMENT_HTML = '<!-- quillmd-toc -->'
 
 export function isBlockStyleComment(value) {
