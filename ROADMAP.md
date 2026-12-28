@@ -14,7 +14,18 @@ QuillMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 
 ## QuillMD 独立版本
 
-当前独立发布基线为 [v0.0.6](https://github.com/borisxxz/QuillMD/releases)。版本号、发行包和更新来源以[独立维护说明](INDEPENDENT.md)及本仓库 Releases 为准。后续优先保护原文保存、表格布局与文档导出。
+### v0.0.6 已发布（2026-12-28）
+
+[GitHub](https://github.com/borisxxz/QuillMD/releases/tag/v0.0.6) 和 [CNB](https://cnb.cool/boris007/QuillMD/-/releases) 的 `v0.0.6` 标签均指向 `c2f6641`。发布后从两站各回读 16 项附件，文件名、大小和 SHA-256 逐项一致。三份更新清单覆盖的 7 个安装或更新包均已核对 SHA-512。
+
+[三平台预检](https://github.com/borisxxz/QuillMD/actions/runs/52139016608)和[正式发布](https://github.com/borisxxz/QuillMD/actions/runs/52140457407)均已通过。后续发布保留 Windows 安装器首窗检查、macOS 两种架构 ZIP 与 DMG 的主程序和原生模块检查、Linux 软件包检查及 Arch 容器安装启动测试。更新来源见[独立维护说明](./INDEPENDENT.md)，镜像校验与公开顺序见[发布流程](./SOP.md#6-release--cnb-同步)。
+
+### Word 导出与桌面验收
+
+Windows x64 已用 Pandoc 3.15 和 Word 16.0 对合成文档执行导出、编辑副本、保存和重开。前后均保留 3 张图片、题注、公式、单元格换行、手动分页及跨页表格中的 216 个编号。Windows 解包版的 PDF 预览和工作线程也已实测。
+
+- **待验证 macOS 真机。** 在 Apple 芯片和 Intel Mac 上分别启动对应安装包中的应用，打开 PDF 预览，再用[同一组合成样例](./docs/development.md#在-windows-上复测-word-合并单元格)导出 DOCX。用 Mac 版 Word 编辑副本后保存、关闭并重开，核对上述内容和编号顺序。记录系统、芯片、Word 和 Pandoc 版本，按架构分别记录结果。Windows 脚本可生成样例，Mac 端需手动复测。
+- **版式边界。** 图片对齐、环绕、圆角、边框及阴影可能随 Word 排版变化，百分比宽度可能使 Pandoc 重算高度。复测时用固定像素宽高作对照，分别记录外观差异与内容缺失。缺图时核对替代文字、题注和导出提示，详见[图片与分页](./guide/output/export-pandoc.md#图片与分页)。
 
 表格合并的验收原则是只吸收完整的相邻区域。遇到只重叠一部分的合并单元格时，保留原布局，先拆分再操作。通过 `npm run test:word-studio` 验证向右、向下合并和元数据保存回读，再用 `npm run test:core` 与 `npm run build` 检查整体兼容。
 
@@ -28,13 +39,11 @@ QuillMD 已具备 Windows、macOS、Android 和 iOS 共用的 Markdown 编辑器
 - **移动端文本选择**：双击或长按选中文本时只保留系统菜单，避免 QuillMD 工具栏与复制/粘贴菜单重叠。
 - **安全与质量基础**：限制外部协议和本地字体权限，主进程按领域拆分，并把核心回归脚本接入 CI。
 
-历史版本说明见 [docs/release-v0.6.0.md](./docs/release-v0.6.0.md) 和 [docs/release-v0.6.5.md](./docs/release-v0.6.5.md)。
-
 ## 近期计划
 
 - 持续处理已确认的 Issue 和真实文档兼容问题。
 - 完善 Windows、macOS 与移动端安装、更新和发布流程。
-- 持续验证 Linux `.deb` 的安装、文件关联、窗口控制和发布流水线。
+- 在 Ubuntu 或 Debian x64 桌面按[安装说明](./guide/getting-started/install-linux.md)复测正式 `.deb`，记录菜单启动、双击 Markdown 文件、窗口控制和卸载结果。发布流水线已检查包结构及沙箱安装脚本，桌面集成仍需实机确认。
 - 继续补充自动化测试，优先覆盖保存/dirty、模式切换、查找、Review、工作区和大文档。
 - 新 AI / 新开发者接手时，先按 [docs/ai-handoff.md](./docs/ai-handoff.md) 建立项目上下文，再开始修改代码。
 
