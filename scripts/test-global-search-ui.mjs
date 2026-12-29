@@ -194,6 +194,9 @@ try {
       const ta = [...document.querySelectorAll('textarea.source-editor')].find(node => node.offsetParent)
       return ta.value.slice(ta.selectionStart, ta.selectionEnd)
     })()`), '苹果')
+    // The result jump focuses the query on the next animation frame.
+    await waitFor(() => evaluate(`document.activeElement === document.querySelector('.findbar textarea')`),
+      'FindBar did not take focus after the source jump')
     await evaluate(`document.querySelectorAll('.findbar textarea')[1].focus()`)
     await typeTextLikeUser(send, '橙子')
     assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.findbar textarea'), t => t.value)`),

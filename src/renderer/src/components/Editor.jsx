@@ -4213,6 +4213,10 @@ export default function Editor({
         // for hundreds of ms (worse when toggling source↔rich on a big doc).
         flushSync(() => setLoaded(true))
 
+        const notifyRichEditPending = (delayMs) => {
+          onRichEditPending?.()
+          scheduleRichDirtyReconcile(delayMs)
+        }
         mountEditorDomBindings({
           view,
           viewRef,
@@ -4223,10 +4227,7 @@ export default function Editor({
           self,
           cleanups,
           markUserEdit,
-          onRichEditPending: (delayMs) => {
-            onRichEditPending?.()
-            scheduleRichDirtyReconcile(delayMs)
-          },
+          onRichEditPending: notifyRichEditPending,
           insertUploadedImage,
           prepareRawMarkdownPaste: ({ markdown, from, to }) => {
             const source = lastMarkdownRef.current || ''
@@ -4547,6 +4548,14 @@ export default function Editor({
         onReady?.({
           setBlock,
           getView: () => viewRef.current,
+          // FindBar lives outside the editor, so its transaction produces
+          // no DOM input event to arm source sync or protect a quick close.
+          dispatchFindReplace: (tr) => {
+            if (!view.editable || !tr.docChanged || tr.doc.eq(view.state.doc)) return
+            markUserEdit()
+            view.dispatch(tr)
+            notifyRichEditPending()
+          },
           getPdfSource,
           getMarkdown,
           toggleHighlight,

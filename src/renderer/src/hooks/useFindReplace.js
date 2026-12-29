@@ -343,7 +343,8 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
         return
       }
 
-      const view = richView()
+      const editor = editorApis.current[activeId]
+      const view = editor?.getView?.()
       const ranges = findRangesRef.current // Range[]
       if (!view || !ranges.length) return
       const texts = findMatchTextsRef.current
@@ -364,11 +365,11 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
         const to = view.posAtDOM(r.endContainer, r.endOffset)
         tr.insertText(expandReplacement(texts[i] || r.toString(), repl, q, opts), from, to)
       }
-      view.dispatch(tr)
+      editor.dispatchFindReplace(tr)
       view.focus()
       requestAnimationFrame(() => runFind(q, all ? 0 : i))
     },
-    [activeId, runFind, commitLive]
+    [activeId, editorApis, runFind, commitLive]
   )
 
   // DOM Ranges (rich) and numeric offsets (source) are different backends. Any
