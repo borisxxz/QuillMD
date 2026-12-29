@@ -33,7 +33,7 @@
 
 | 功能 | 主要代码所有者 | 用户教程 | 状态 / 下次动作 |
 | --- | --- | --- | --- |
-| 查找替换 | `useFindReplace.js` | `guide/productivity/find-and-replace.md` | 待专项复核：覆盖富文本、源码与模式切换后继续查找。 |
+| 查找替换 | `useFindReplace.js`、`Editor.jsx`、`literal-search.js` | `guide/productivity/find-and-replace.md` | 2026-12-29 核对。已注明 v0.0.6 在多语言查找和富文本替换上的限制，原文定位与关闭保护列为未发布修复。Windows 桌面已复测替换写盘和取消关闭。模式切换后继续查找和移动设备仍待专项复核。 |
 | 大纲、折叠、重排、悬浮章节导航 | `useOutline.js`、`Outline.jsx`、`FloatingOutline.jsx` | `guide/productivity/outline.md` | 待发布截图：正文已覆盖桌面悬浮导航及移动端差异。 |
 | 命令面板、Review | `CommandPalette.jsx`、`editor-review*.js` | `guide/productivity/command-palette.md`、`review.md` | 待专项复核。 |
 | 自定义快捷键 | `components/commands/`、`useKeybindings.js` | `guide/productivity/shortcuts.md` | 待发布截图：保持“编辑器原生命令暂不开放”的范围说明。 |
