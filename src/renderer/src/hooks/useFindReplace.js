@@ -187,11 +187,8 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
   // matches without moving the selection or the scroll position.
   const runFind = useCallback((query, preferActive = 0, { reveal = true, navigate = true } = {}) => {
     const generation = ++searchGenerationRef.current
-    const q = query ?? ''
     if (navigate) findNavAtRef.current = performance.now()
-    findQueryRef.current = q
     let opts = findOptsRef.current
-    const regexError = opts.regex && !!q && compileFindMatcher(q, opts).error === 'invalid-regex'
     clearFindHighlights()
     const sourceEl = activeSourceTextarea()
     clearSourceFindHighlight(sourceFindTextareaRef.current || sourceEl)
@@ -199,13 +196,17 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
     findSnapshotRef.current = null
     findRangesRef.current = []
     findMatchTextsRef.current = []
-    // Drop an unusable find-in-selection capture instead of silently searching
-    // the whole document (the user believes matches are scoped).
-    if (opts.inSelection && !findSelectionUsable(findSelectionRef.current, richRoot(), sourceEl)) {
+    // An exhausted or invalid scope must not turn a repeated replace into a
+    // document-wide edit. Clear both the displayed and keyboard-action query.
+    const lostScope = opts.inSelection && !findSelectionUsable(findSelectionRef.current, richRoot(), sourceEl)
+    const q = lostScope ? '' : (query ?? '')
+    findQueryRef.current = q
+    const regexError = opts.regex && !!q && compileFindMatcher(q, opts).error === 'invalid-regex'
+    if (lostScope) {
       findSelectionRef.current = null
       opts = { ...opts, inSelection: false }
       findOptsRef.current = opts
-      setFind((f) => ({ ...f, inSelection: false }))
+      setFind((f) => ({ ...f, inSelection: false, query: '' }))
     }
     if (sourceEl) {
       // Source textarea: live-count + SELECT/reveal the active match. Textarea
@@ -259,14 +260,8 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
       if (root && snapshot?.root === root && snapshot.doc && snapshot.doc === richView()?.state.doc &&
         findRangesRef.current.every((range) => !range.collapsed && root.contains(range.commonAncestorContainer))) return false
     }
-    if (findOptsRef.current.inSelection) {
-      // A stale selection must never turn a second replace-all into a full-document edit.
-      findSelectionRef.current = null
-      runFind('')
-      setFind((f) => ({ ...f, query: '' }))
-    } else {
-      runFind(findQueryRef.current, Math.max(0, activeIdxRef.current))
-    }
+    if (findOptsRef.current.inSelection) findSelectionRef.current = null
+    runFind(findQueryRef.current, Math.max(0, activeIdxRef.current))
     return true
   }
 
@@ -367,7 +362,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
         // Bottom-up so earlier offsets stay valid as the string shifts.
         if (all) for (const hit of [...hits].sort((a, b) => b.start - a.start)) applyHit(hit)
         else applyHit(hits[i])
-        if (sel) findSelectionRef.current = { kind: 'source', start: sel.start, end: Math.max(sel.start + 1, sel.end + selDelta) }
+        if (sel) findSelectionRef.current = { ...sel, end: sel.end + selDelta }
         // Uncontrolled textarea: write the DOM directly + stash the value so
         // the debounced commit (and commitAllLive before save/close) persists
         // it. updateContent() alone wouldn't touch the DOM here, so the

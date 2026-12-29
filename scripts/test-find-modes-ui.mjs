@@ -7,7 +7,7 @@ import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { copyFile, mkdtemp, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { typeTextLikeUser } from './lib/human-input.mjs'
+import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 
@@ -301,6 +301,36 @@ async function sourceMode() {
     await waitFor(() => app.evaluate(`document.querySelector('.findbar-textbtn').disabled`), 'Stale scope remained actionable')
     await replaceAll()
     assert.equal((await state(app)).sourceValue, 'Y' + edited.replace(/cat/gi, 'dog'))
+
+    // An exhausted selection must not slide into the adjacent 'a' or fall
+    // back to a document-wide search when it was at the end of the file.
+    await setReplace(app, '')
+    const replaceOne = () => app.evaluate(`document.querySelector('.findbar-textbtn').click()`)
+    for (const [start, end, replace] of [[0, 1, replaceOne], [2, 3, replaceOne], [1, 3, replaceAll]]) {
+      await app.evaluate(`(() => {
+        const ta = [...document.querySelectorAll('textarea.source-editor')].find((node) => node.offsetParent)
+        ta.focus()
+        ta.select()
+      })()`)
+      await typeTextLikeUser(app.send, 'aaa')
+      await setQuery(app, 'a')
+      await app.evaluate(`(() => {
+        const ta = [...document.querySelectorAll('textarea.source-editor')].find((node) => node.offsetParent)
+        ta.setSelectionRange(${start}, ${end})
+      })()`)
+      await clickToggle(app, 'inSelection')
+      assert.equal((await state(app)).count.split('/')[1], String(end - start))
+      const expected = 'a'.repeat(3 - (end - start))
+      await replace()
+      assert.equal((await state(app)).sourceValue, expected)
+      await app.evaluate(`document.querySelectorAll('.findbar textarea')[1].focus()`)
+      await pressKey(app.send, { key: 'Enter', code: 'Enter', text: '\r' })
+      await replaceOne()
+      await replaceAll()
+      assert.equal((await state(app)).sourceValue, expected, `Replacement escaped [${start}, ${end})`)
+      assert.ok(await app.evaluate(`document.querySelector('.findbar-textbtn').disabled`))
+      assert.equal((await state(app)).pressed[TOGGLES.inSelection], 'false')
+    }
     await closeFindBar(app)
     console.log('PASS find-modes-ui source: word/regex/in-selection/replace-template/multiline in textarea')
   } finally {
