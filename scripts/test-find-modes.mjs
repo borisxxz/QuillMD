@@ -28,6 +28,16 @@ check('matchCase finds only exact case',
   starts(matchIndices('Hello hello HELLO', 'hello', { matchCase: true })), [6])
 check('matchCase with CJK query still matches',
   starts(matchIndices('苹果 苹果', '苹果', { matchCase: true })), [0, 3])
+check('case expansion before a hit must not shift the replacement onto punctuation or an emoji',
+  both(matchIndices('İstanbul cat🚀 İzmir CAT!', 'cat')), [[9, 12], [21, 24]])
+check('a query that expands when lowercased consumes the complete original match',
+  both(matchIndices('İx i\u0307x', 'İ')), [[0, 1], [3, 5]])
+check('ignore offsets starting inside a synthetic lowercase expansion',
+  both(matchIndices('İx i\u0307x', '\u0307x')), [[4, 6]])
+check('case-sensitive search keeps exact UTF-16 positions',
+  both(matchIndices('İx i\u0307x', 'İ', { matchCase: true })), [[0, 1]])
+check('whole word checks use original neighbours after case expansion',
+  both(matchIndices('İ cat! scat cat', 'cat', { wholeWord: true })), [[2, 5], [12, 15]])
 
 // ── whole word ───────────────────────────────────────────────────────────────
 check('wholeWord skips catfish/catalog/CAT-adjacent runs',

@@ -10,6 +10,8 @@
 // (`runFind(term, occIdx)`). Rich tabs jump via the raw markdown offset
 // (`restoreMarkdownOffset`) instead.
 
+import { scanLiteralMatches } from '../shared/literal-search.js'
+
 export const SEARCH_LIMITS = {
   maxTerms: 8, // ignore terms beyond this (pathological queries)
   maxFiles: 200, // files returned
@@ -35,19 +37,6 @@ export function parseSearchQuery(query) {
     if (terms.length >= SEARCH_LIMITS.maxTerms) break
   }
   return terms
-}
-
-// All non-overlapping case-insensitive occurrence starts of `term` in
-// `contentLower` — byte-identical semantics to find.js matchIndices so the
-// occurrence index computed here lands on the same match in the FindBar.
-function occurrenceStarts(contentLower, term) {
-  const starts = []
-  let idx = contentLower.indexOf(term)
-  while (idx !== -1) {
-    starts.push(idx)
-    idx = contentLower.indexOf(term, idx + term.length)
-  }
-  return starts
 }
 
 // Physical lines of a document with their absolute offsets. Handles LF, CRLF
@@ -110,8 +99,16 @@ export function searchContent(content, terms, limits = SEARCH_LIMITS) {
   if (content.length > limits.maxFileSize) return { matched: false, matches: [], matchTotal: 0 }
 
   const contentLower = content.toLowerCase()
-  const termStarts = terms.map((term) => occurrenceStarts(contentLower, term))
-  if (termStarts.some((starts) => starts.length === 0)) {
+  const termHits = terms.map((term) => {
+    const hits = []
+    scanLiteralMatches(content, contentLower, term, (start, end) => {
+      hits.push({ start, end })
+      // One extra hit is enough to detect truncation, even for one long line.
+      if (hits.length > limits.totalMatchCap) return false
+    })
+    return hits
+  })
+  if (termHits.some((hits) => hits.length === 0)) {
     return { matched: false, matches: [], matchTotal: 0 }
   }
 
@@ -125,9 +122,10 @@ export function searchContent(content, terms, limits = SEARCH_LIMITS) {
     // the line, absolute for occIdx/fileOffset).
     const occurrences = []
     for (let t = 0; t < terms.length; t += 1) {
-      for (const abs of termStarts[t]) {
+      for (let occIdx = 0; occIdx < termHits[t].length; occIdx++) {
+        const { start: abs, end } = termHits[t][occIdx]
         if (abs >= line.start && abs < line.end) {
-          occurrences.push({ term: terms[t], abs, termIndex: t, occIdx: -1 })
+          occurrences.push({ term: terms[t], abs, end, occIdx })
         }
       }
     }
@@ -143,14 +141,10 @@ export function searchContent(content, terms, limits = SEARCH_LIMITS) {
       continue
     }
     occurrences.sort((a, b) => a.abs - b.abs)
-    // occIdx: index of this occurrence within the term's whole-document list.
-    for (const occ of occurrences) {
-      occ.occIdx = termStarts[occ.termIndex].indexOf(occ.abs)
-    }
     const primary = occurrences[0]
     const { text, ranges } = buildSnippet(
       content.slice(line.start, line.end),
-      occurrences.map((occ) => ({ start: occ.abs - line.start, end: occ.abs - line.start + occ.term.length }))
+      occurrences.map((occ) => ({ start: occ.abs - line.start, end: occ.end - line.start }))
     )
     matches.push({
       line: line.number,

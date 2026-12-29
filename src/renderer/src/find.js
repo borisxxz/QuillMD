@@ -4,6 +4,7 @@
 // the find box is never itself matched. Highlighting uses the CSS Custom
 // Highlight API, which paints ranges without touching the DOM.
 import { syncTextareaMirrorStyle, textareaOffsetY } from './textarea-metrics.js'
+import { scanLiteralMatches } from '../../shared/literal-search.js'
 
 const FIND_HL = 'hm-find'
 const FIND_HL_CUR = 'hm-find-current'
@@ -202,12 +203,10 @@ export function compileFindMatcher(query, { matchCase = false, wholeWord = false
       const out = []
       if (!text) return out
       const hay = matchCase ? text : text.toLowerCase()
-      let idx = hay.indexOf(needle)
-      while (idx !== -1 && out.length < MAX_FIND_MATCHES) {
-        const end = idx + query.length
-        if (!wholeWord || isWordBounded(text, idx, end)) out.push({ start: idx, end })
-        idx = hay.indexOf(needle, idx + query.length)
-      }
+      scanLiteralMatches(text, hay, needle, (start, end) => {
+        if (!wholeWord || isWordBounded(text, start, end)) out.push({ start, end })
+        return out.length < MAX_FIND_MATCHES
+      })
       return out
     }
   }

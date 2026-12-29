@@ -3,6 +3,7 @@
 // CRLF/lone-CR line accounting, exact occIdx semantics vs find.js
 // matchIndices, snippet windowing, and the truncation caps.
 import assert from 'node:assert/strict'
+import { matchIndices as findMatches } from '../src/renderer/src/find.js'
 import {
   SEARCH_LIMITS,
   parseSearchQuery,
@@ -10,19 +11,7 @@ import {
   searchFiles
 } from '../src/main/globalsearch-core.js'
 
-const matchIndices = (text, query) => {
-  // Mirror of src/renderer/src/find.js matchIndices (the FindBar backend).
-  const out = []
-  if (!text || !query) return out
-  const lower = text.toLowerCase()
-  const q = query.toLowerCase()
-  let idx = lower.indexOf(q)
-  while (idx !== -1) {
-    out.push(idx)
-    idx = lower.indexOf(q, idx + query.length)
-  }
-  return out
-}
+const matchIndices = (text, query) => findMatches(text, query).map(hit => hit.start)
 
 let passed = 0
 const check = (name, fn) => {
@@ -122,6 +111,18 @@ check('CRLF and lone-CR documents report correct lines and offsets', () => {
   assert.equal(crMatches[1].fileOffset, cr.lastIndexOf('alpha'))
 })
 
+check('case expansions preserve workspace snippets, columns and file offsets', () => {
+  const content = 'İstanbul cat!\r\ncat?\r\nİx'
+  const { matches } = searchContent(content, parseSearchQuery('cat İ'))
+  assert.deepEqual(matches.map(m => [m.line, m.col, m.fileOffset, m.occIdx]), [
+    [1, 1, 0, 0], [2, 1, 15, 1], [3, 1, 21, 1]
+  ])
+  assert.deepEqual(matches.map(m => m.ranges.map(r => m.text.slice(r.start, r.end))), [
+    ['İ', 'cat'], ['cat'], ['İ']
+  ])
+  for (const hit of matches) assert.equal(matchIndices(content, hit.term)[hit.occIdx], hit.fileOffset)
+})
+
 // ---------------------------------------------------------------- occIdx exactness
 check('occIdx equals the matchIndices index of the clicked occurrence (jump exactness)', () => {
   const content = 'apple x\napple y\nApple z\ngrape apple\n'
@@ -178,6 +179,13 @@ check('leading indentation is trimmed and ranges follow', () => {
 })
 
 // ---------------------------------------------------------------- caps
+check('a dense line still reports truncation after the final allowed hit', () => {
+  const result = searchContent('İx\nx\nx x', ['x'], { ...SEARCH_LIMITS, totalMatchCap: 2 })
+  assert.equal(result.truncated, true)
+  assert.equal(result.matchTotal, 2)
+  assert.deepEqual(result.matches.map(m => m.fileOffset), [1, 3])
+})
+
 check('oversized content is skipped entirely', () => {
   const big = 'a'.repeat(SEARCH_LIMITS.maxFileSize + 1)
   assert.equal(searchContent(big, ['a']).matched, false)

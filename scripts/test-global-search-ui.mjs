@@ -3,21 +3,23 @@
 // and locks:
 //   1. multi-keyword AND semantics (space-separated terms),
 //   2. result rendering (file grouping + highlighted snippets),
-//   3. click-to-jump on a plain .txt tab (source find, exact occurrence),
+//   3. click-to-jump, replace and save on a plain .txt tab (exact occurrence),
 //   4. click-to-jump on a rich markdown tab (FindBar highlights all matches).
 import assert from 'node:assert/strict'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 import { typeTextLikeUser } from './lib/human-input.mjs'
 
-const root = `/tmp/horsemd-gsearch-${process.pid}`
+const root = await mkdtemp(join(tmpdir(), 'quillmd-gsearch-'))
 const port = Number(process.env.CDP_PORT || 9840)
 
-const ALPHA = '# 苹果研究\n\n这里的苹果很甜。\n\n- 苹果品种多\n- 香蕉也好吃\n'
+// İ expands when lowercased. A shifted replacement would split the emoji.
+const ALPHA = '# İstanbul 苹果研究\n\n这里的苹果很甜。\n\n- 苹果品种多\n- 香蕉也好吃\n'
 const BETA = '只有香蕉的水果清单。\n'
-const GAMMA = '苹果 plain text first line\nsecond line target\n'
+const GAMMA = 'İstanbul 苹果🚀 plain text first line\nsecond line target\n'
 
 async function waitFor(check, message, attempts = 120, dump = null) {
   for (let index = 0; index < attempts; index += 1) {
@@ -84,7 +86,7 @@ const activeTabTitle = (evaluate) => evaluate(`(
 const findState = (evaluate) => evaluate(`(() => {
   const bar = document.querySelector('.findbar')
   if (!bar || !bar.offsetParent) return null
-  const input = bar.querySelector('input')
+  const input = bar.querySelector('textarea')
   const count = bar.querySelector('.findbar-count')?.textContent ?? ''
   return { query: input ? input.value : null, count }
 })()`)
@@ -104,13 +106,15 @@ async function clickResultRow(evaluate, send, fileTitle, nth = 0) {
 
 let failure = null
 try {
-  await rm(root, { recursive: true, force: true })
   await mkdir(join(root, 'notes'), { recursive: true })
   await writeFile(join(root, 'alpha.md'), ALPHA, 'utf8')
   await writeFile(join(root, 'notes', 'beta.md'), BETA, 'utf8')
   await writeFile(join(root, 'notes', 'gamma.txt'), GAMMA, 'utf8')
 
-  const app = await launchBuiltElectron({ profileDir: join(root, 'profile'), port, appArgs: [root] })
+  const profileDir = join(root, 'profile')
+  await mkdir(profileDir)
+  await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
+  const app = await launchBuiltElectron({ profileDir, cleanProfile: false, port, appArgs: [root] })
   try {
     const { evaluate, send } = app
     await evaluate(`(() => {
@@ -186,6 +190,20 @@ try {
     }))
     assert.equal(find.query, '苹果')
     assert.match(find.count, /1\s*\/\s*1/, `unexpected txt match count: ${find.count}`)
+    assert.equal(await evaluate(`(() => {
+      const ta = [...document.querySelectorAll('textarea.source-editor')].find(node => node.offsetParent)
+      return ta.value.slice(ta.selectionStart, ta.selectionEnd)
+    })()`), '苹果')
+    await evaluate(`document.querySelectorAll('.findbar textarea')[1].focus()`)
+    await typeTextLikeUser(send, '橙子')
+    assert.deepEqual(await evaluate(`Array.from(document.querySelectorAll('.findbar textarea'), t => t.value)`),
+      ['苹果', '橙子'])
+    await evaluate(`document.querySelector('.findbar-textbtn').click()`)
+    await waitFor(() => evaluate(`!!document.querySelector('.hm-save-fab')`), 'replacement did not mark the file dirty')
+    await evaluate(`document.querySelector('.hm-save-fab').click()`)
+    await waitFor(() => evaluate(`!document.querySelector('.hm-save-fab')`), 'save did not complete')
+    assert.equal(await readFile(join(root, 'notes', 'gamma.txt'), 'utf8'),
+      'İstanbul 橙子🚀 plain text first line\nsecond line target\n')
 
     // Jump into the rich markdown tab: FindBar highlights every occurrence.
     await evaluate(`document.querySelector('.gsearch-clear')?.click()`)
@@ -194,7 +212,7 @@ try {
     await typeTextLikeUser(send, '苹果')
     await waitFor(async () => {
       const names = await resultFiles(evaluate)
-      return names.length === 2 ? names : null
+      return names.length === 1 && names[0] === 'alpha.md' ? names : null
     }, 'results did not come back for the second search')
     await clickResultRow(evaluate, send, 'alpha.md', 0)
     await waitFor(
@@ -210,10 +228,12 @@ try {
       return state && /\d+\s*\/\s*3/.test(state.count) ? state : null
     }, 'rich findbar did not highlight all 3 matches')
     assert.equal(find.query, '苹果')
+    assert.deepEqual(await evaluate(`Array.from(CSS.highlights.get('hm-find'), r => r.toString())`),
+      ['苹果', '苹果', '苹果'])
 
     console.log('\nglobal-search UI: all checks passed')
   } finally {
-    await stopBuiltElectron(app)
+    await stopBuiltElectron(app, { removeProfile: true })
   }
 } catch (err) {
   failure = err
