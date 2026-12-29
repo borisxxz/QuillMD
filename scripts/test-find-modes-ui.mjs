@@ -5,8 +5,19 @@
 // Run after `npm run build`: node scripts/test-find-modes-ui.mjs
 import assert from 'node:assert/strict'
 import { join } from 'node:path'
+import { copyFile, mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { typeTextLikeUser } from './lib/human-input.mjs'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
+
+const launchFixture = async (name, port) => {
+  const profileDir = await mkdtemp(join(tmpdir(), 'quillmd-find-'))
+  await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
+  const file = join(profileDir, name)
+  await copyFile(join(process.cwd(), 'scripts', 'fixtures', name), file)
+  return launchBuiltElectron({ profileDir, cleanProfile: false, port, appArgs: [file] })
+}
 
 const waitFor = async (check, message, attempts = 80) => {
   for (let index = 0; index < attempts; index += 1) {
@@ -78,11 +89,7 @@ const closeFindBar = async (app) => {
 
 // ── Rich editor (CSS Custom Highlight API) ───────────────────────────────────
 async function richMode() {
-  const app = await launchBuiltElectron({
-    profileDir: '/tmp/horsemd-find-modes-rich',
-    port: 9701,
-    appArgs: [join(process.cwd(), 'scripts', 'fixtures', 'find-modes-rich.md')]
-  })
+  const app = await launchFixture('find-modes-rich.md', 9701)
   try {
     await waitFor(
       () => app.evaluate(`[...document.querySelectorAll('.ProseMirror')].some((node) => node.offsetParent && node.textContent.includes('alphabet'))`),
@@ -170,6 +177,22 @@ async function richMode() {
     s = await state(app)
     assert.equal(s.count.split('/')[1], '6', `in-selection off count: ${s.count}`)
 
+    // A live DOM Range can collapse as the editor redraws a text node.
+    await setReplace(app, 'dog')
+    const richText = () => app.evaluate(`[...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent).querySelector('p').textContent`)
+    await app.evaluate(`(() => {
+      const editor = [...document.querySelectorAll('.ProseMirror')].find((node) => node.offsetParent)
+      editor.focus()
+      getSelection().collapse(editor.querySelector('p').firstChild, 0)
+    })()`)
+    await sleep(200)
+    await typeTextLikeUser(app.send, 'X')
+    assert.equal(await richText(), 'XAlpha beta alpha.')
+    await app.evaluate(`document.querySelector('.findbar-textbtn').click()`)
+    assert.equal(await richText(), 'XAlpha beta alpha.', 'Stale rich replace changed the edited paragraph')
+    await waitFor(async () => (await state(app)).richMatches === 6, 'Rich matches were not refreshed')
+    await app.evaluate(`document.querySelector('.findbar-textbtn').click()`)
+    assert.equal(await richText(), 'Xdog beta alpha.', 'Fresh rich replace missed the intended hit')
     await closeFindBar(app)
     s = await state(app)
     assert.equal(s.richMatches, 0, 'highlights survived find-bar close')
@@ -181,11 +204,7 @@ async function richMode() {
 
 // ── Source textarea (overlay + offsets) ─────────────────────────────────────
 async function sourceMode() {
-  const app = await launchBuiltElectron({
-    profileDir: '/tmp/horsemd-find-modes-source',
-    port: 9702,
-    appArgs: [join(process.cwd(), 'scripts', 'fixtures', 'find-modes-source.txt')]
-  })
+  const app = await launchFixture('find-modes-source.txt', 9702)
   try {
     await waitFor(
       () => app.evaluate(`(() => {
@@ -207,7 +226,10 @@ async function sourceMode() {
     await clickToggle(app, 'wholeWord')
     // Regex with capture-group replace-all: 10x/25x/3x → "$1 times".
     await clickToggle(app, 'regex')
+    await setQuery(app, '[')
+    assert.ok((await state(app)).invalid, 'Source invalid regex did not block replacement')
     await setQuery(app, '(\\d+)x')
+    assert.equal((await state(app)).invalid, false, 'Correcting a source regex did not unlock replacement')
     s = await state(app)
     assert.equal(s.count.split('/')[1], '3', `source regex count: ${s.count}`)
 
@@ -243,6 +265,42 @@ async function sourceMode() {
     s = await state(app)
     assert.equal(s.count.split('/')[1], '1', `multiline plain count: ${s.count}`)
 
+    // Adding text before a cached hit must not overwrite its old offsets.
+    await clickToggle(app, 'regex')
+    await setQuery(app, 'cat')
+    await setReplace(app, 'dog')
+    await app.evaluate(`(() => {
+      const ta = [...document.querySelectorAll('textarea.source-editor')].find((node) => node.offsetParent)
+      ta.focus()
+      ta.setSelectionRange(0, 0)
+    })()`)
+    await typeTextLikeUser(app.send, 'X')
+    const edited = (await state(app)).sourceValue
+    assert.ok(edited.startsWith('Xcat catfish catalog CAT'))
+    const replaceAll = () => app.evaluate(`document.querySelectorAll('.findbar-textbtn')[1].click()`)
+    await replaceAll()
+    assert.equal((await state(app)).sourceValue, edited, 'Stale replace-all overwrote unrelated source text')
+    await replaceAll()
+    assert.equal((await state(app)).sourceValue, edited.replace(/cat/gi, 'dog'), 'Fresh source replace-all used stale offsets')
+    // A changed selection must not broaden a repeat click to the whole document.
+    await setQuery(app, 'dog')
+    await setReplace(app, 'cat')
+    await app.evaluate(`(() => {
+      const ta = [...document.querySelectorAll('textarea.source-editor')].find((node) => node.offsetParent)
+      ta.setSelectionRange(1, 4)
+    })()`)
+    await clickToggle(app, 'inSelection')
+    assert.equal((await state(app)).count.split('/')[1], '1')
+    await app.evaluate(`(() => {
+      const ta = [...document.querySelectorAll('textarea.source-editor')].find((node) => node.offsetParent)
+      ta.focus()
+      ta.setSelectionRange(0, 0)
+    })()`)
+    await typeTextLikeUser(app.send, 'Y')
+    await replaceAll()
+    await waitFor(() => app.evaluate(`document.querySelector('.findbar-textbtn').disabled`), 'Stale scope remained actionable')
+    await replaceAll()
+    assert.equal((await state(app)).sourceValue, 'Y' + edited.replace(/cat/gi, 'dog'))
     await closeFindBar(app)
     console.log('PASS find-modes-ui source: word/regex/in-selection/replace-template/multiline in textarea')
   } finally {

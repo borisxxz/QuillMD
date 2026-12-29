@@ -40,9 +40,9 @@ const sourceState = () => app.evaluate(`(() => {
   return ta && { caret: ta.selectionStart, end: ta.selectionEnd, scrollTop: ta.scrollTop, value: ta.value }
 })()`)
 const setFindQuery = (query) => app.evaluate(`(() => {
-  const input = document.querySelector('.findbar input'); if (!input) return false
+  const input = document.querySelector('.findbar textarea'); if (!input) return false
   input.focus()
-  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(query)})
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(query)})
   input.dispatchEvent(new Event('input', { bubbles: true })); return true
 })()`)
 let failed = false
@@ -53,10 +53,10 @@ try {
   // renderer handler the find icon/menu reaches) and search for a word whose
   // first match is the title at the top.
   await app.evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'f', code: 'KeyF', metaKey: navigator.platform.includes('Mac'), ctrlKey: !navigator.platform.includes('Mac'), bubbles: true }))`)
-  if (!(await app.evaluate(`!!document.querySelector('.findbar input')`))) {
+  if (!(await app.evaluate(`!!document.querySelector('.findbar textarea')`))) {
     await pressKey(send, { key: 'f', code: 'KeyF', modifiers: (await app.evaluate(`navigator.platform.includes('Mac')`)) ? 4 : 2 })
   }
-  const opened = await app.evaluate(`!!document.querySelector('.findbar input')`)
+  const opened = await app.evaluate(`!!document.querySelector('.findbar textarea')`)
   if (!opened) throw new Error('find bar did not open')
   assert.equal(await setFindQuery('沙箱'), true)
   await sleep(500)

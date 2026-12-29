@@ -44,6 +44,10 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
   })
   // Current match set: Range objects (rich editor) or character offsets (source).
   const findRangesRef = useRef([])
+  const findSnapshotRef = useRef(null)
+  const searchGenerationRef = useRef(0)
+  const activeIdRef = useRef(activeId)
+  activeIdRef.current = activeId
   // Concatenated scan text for the rich backend — regex replacement templates
   // ($1, $&) must replay against the exact matched text, which a DOM Range's
   // toString() cannot reconstruct across block boundaries.
@@ -90,7 +94,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
   }
   // The active rich editor's ProseMirror view (null in source/plain-text mode).
   // Used to turn a find DOM Range into document positions for replacement.
-  const richView = () => editorApis.current[activeId]?.getView?.() || null
+  const richView = () => editorApis.current[activeIdRef.current]?.getView?.() || null
   // Snapshot the editor selection as the find-in-selection window. Returns
   // null when there is nothing (usable) selected.
   const captureFindSelection = () => {
@@ -157,6 +161,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
     if (opts.inSelection && sel?.kind === 'source') {
       hits = hits.filter((hit) => hit.start >= sel.start && hit.end <= sel.end)
     }
+    findSnapshotRef.current = { source: el, value: el.value }
     findRangesRef.current = hits
     findMatchTextsRef.current = []
     let i = hits.length ? Math.min(preferActive, hits.length - 1) : -1
@@ -172,7 +177,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
       else paintSourceFindHighlight(el, hits[i].start, hits[i].end)
       sourceFindTextareaRef.current = el
     }
-    setFind((f) => ({ ...f, matches: hits.length, active: i + 1 }))
+    setFind((f) => ({ ...f, matches: hits.length, active: i + 1, regexError: false }))
   }
 
   // Run a fresh search for `query`, scoped to the editor content. `preferActive`
@@ -181,6 +186,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
   // `reveal: false` (a mode switch the caret owns) counts and paints the
   // matches without moving the selection or the scroll position.
   const runFind = useCallback((query, preferActive = 0, { reveal = true, navigate = true } = {}) => {
+    const generation = ++searchGenerationRef.current
     const q = query ?? ''
     if (navigate) findNavAtRef.current = performance.now()
     findQueryRef.current = q
@@ -190,6 +196,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
     const sourceEl = activeSourceTextarea()
     clearSourceFindHighlight(sourceFindTextareaRef.current || sourceEl)
     sourceFindTextareaRef.current = null
+    findSnapshotRef.current = null
     findRangesRef.current = []
     findMatchTextsRef.current = []
     // Drop an unusable find-in-selection capture instead of silently searching
@@ -208,14 +215,14 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
       else setFind((f) => ({ ...f, matches: 0, active: 0, regexError }))
       requestAnimationFrame(() => {
         const latestSourceEl = activeSourceTextarea()
-        if (latestSourceEl && findQueryRef.current === q && !regexError) runSourceFind(latestSourceEl, q, preferActive, opts, { reveal })
+        if (latestSourceEl && generation === searchGenerationRef.current && !regexError) runSourceFind(latestSourceEl, q, preferActive, opts, { reveal })
       })
       if (regexError) return
       return
     }
     requestAnimationFrame(() => {
       const lateSourceEl = activeSourceTextarea()
-      if (lateSourceEl && findQueryRef.current === q && !regexError) runSourceFind(lateSourceEl, q, preferActive, opts, { reveal })
+      if (lateSourceEl && generation === searchGenerationRef.current && !regexError) runSourceFind(lateSourceEl, q, preferActive, opts, { reveal })
     })
     if (regexError) {
       setFind((f) => ({ ...f, matches: 0, active: 0, regexError }))
@@ -224,6 +231,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
     const root = richRoot()
     const clamp = opts.inSelection && findSelectionRef.current?.kind === 'rich' ? findSelectionRef.current.range : null
     const { ranges, matchTexts } = q ? findRangesInEl(root, q, opts, clamp) : { ranges: [], matchTexts: [] }
+    findSnapshotRef.current = { root, doc: richView()?.state.doc }
     findRangesRef.current = ranges
     findMatchTextsRef.current = matchTexts
     let i = ranges.length ? Math.min(preferActive, ranges.length - 1) : -1
@@ -239,8 +247,33 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
     setFind((f) => ({ ...f, matches: ranges.length, active: i + 1, regexError }))
   }, [])
 
+  // Source offsets drift after typing. Live DOM ranges can also absorb adjacent
+  // edits, collapse, or detach when ProseMirror redraws a paragraph. Never use
+  // either cache to write after its document changed, even for replace-all.
+  const refreshIfStale = (sourceEl) => {
+    const snapshot = findSnapshotRef.current
+    if (sourceEl) {
+      if (snapshot?.source === sourceEl && snapshot.value === sourceEl.value) return false
+    } else {
+      const root = richRoot()
+      if (root && snapshot?.root === root && snapshot.doc && snapshot.doc === richView()?.state.doc &&
+        findRangesRef.current.every((range) => !range.collapsed && root.contains(range.commonAncestorContainer))) return false
+    }
+    if (findOptsRef.current.inSelection) {
+      // A stale selection must never turn a second replace-all into a full-document edit.
+      findSelectionRef.current = null
+      runFind('')
+      setFind((f) => ({ ...f, query: '' }))
+    } else {
+      runFind(findQueryRef.current, Math.max(0, activeIdxRef.current))
+    }
+    return true
+  }
+
   // Move to the next / previous match (wrapping around).
   const stepFind = useCallback((backwards = false) => {
+    const sourceEl = activeSourceTextarea()
+    if (refreshIfStale(sourceEl)) return
     const items = findRangesRef.current
     if (!items.length) return
     findNavAtRef.current = performance.now()
@@ -248,7 +281,6 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
     if (i < 0) i = items.length - 1
     if (i >= items.length) i = 0
     activeIdxRef.current = i
-    const sourceEl = activeSourceTextarea()
     if (sourceEl) {
       const el = sourceEl
       revealSourceFindMatch(el, items[i].start, items[i].end)
@@ -261,9 +293,11 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
   }, [])
 
   const closeFind = useCallback(() => {
+    searchGenerationRef.current++
     clearFindHighlights()
     clearSourceFindHighlight(sourceFindTextareaRef.current || activeSourceTextarea())
     sourceFindTextareaRef.current = null
+    findSnapshotRef.current = null
     findRangesRef.current = []
     findMatchTextsRef.current = []
     activeIdxRef.current = -1
@@ -316,6 +350,7 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
       const i = Math.max(0, activeIdxRef.current)
 
       const sourceEl = activeSourceTextarea()
+      if (refreshIfStale(sourceEl)) return
       if (sourceEl) {
         const el = sourceEl
         const val = el.value
@@ -367,7 +402,10 @@ export function useFindReplace({ editorHostRef, sourceRef, editorApis, activeId,
       }
       editor.dispatchFindReplace(tr)
       view.focus()
-      requestAnimationFrame(() => runFind(q, all ? 0 : i))
+      const generation = searchGenerationRef.current
+      requestAnimationFrame(() => {
+        if (generation === searchGenerationRef.current) runFind(q, all ? 0 : i)
+      })
     },
     [activeId, editorApis, runFind, commitLive]
   )
