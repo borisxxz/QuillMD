@@ -297,6 +297,9 @@ async function sourceMode() {
       ta.setSelectionRange(0, 0)
     })()`)
     await typeTextLikeUser(app.send, 'Y')
+    // CDP can return while the native input event is still queued under load.
+    // Verify the intended edit before testing rejection of the stale selection.
+    await waitFor(async () => (await state(app)).sourceValue === 'Y' + edited.replace(/cat/gi, 'dog'), 'Source edit did not reach the textarea')
     await replaceAll()
     await waitFor(() => app.evaluate(`document.querySelector('.findbar-textbtn').disabled`), 'Stale scope remained actionable')
     await replaceAll()

@@ -34,8 +34,17 @@ const watcherFactory = {
   }
 }
 const sent = []
+let statFile = fs.stat
+const waitUntil = async (ready) => {
+  const until = Date.now() + 5000
+  while (!ready()) {
+    if (Date.now() > until) assert.fail('Watcher did not notify within 5 seconds')
+    await sleep(10)
+  }
+}
 registerWatcherIpc(ipcMain, {
   watcherFactory,
+  statFile: (path) => statFile(path),
   sendToRenderer: (channel, payload) => sent.push({ channel, payload })
 })
 
@@ -67,7 +76,7 @@ assert.equal(watched[0].options.ignored('/tmp/horsemd-watch-root/future.bin'), f
   'paths without stats must be traversed until their type is known')
 
 watched[0].watcher.emit('add', '/tmp/horsemd-watch-root/new.md')
-await sleep(145)
+await waitUntil(() => sent.length)
 assert.deepEqual(sent.shift(), { channel: 'watch:changed', payload: '/tmp/horsemd-watch-root' })
 
 watched[0].watcher.emit('add', '/tmp/horsemd-watch-root/later.md')
@@ -87,12 +96,22 @@ try {
   assert.equal(watched[1].options.interval, 1000)
 
   watched[1].watcher.emit('change', file)
-  await sleep(105)
+  watched[1].watcher.emit('change', file)
+  await waitUntil(() => sent.length)
+  assert.equal(sent.length, 1)
   assert.equal(sent[0].channel, 'file:changed')
   assert.equal(sent[0].payload.path, file)
   assert.equal(sent[0].payload.mtimeMs > 0, true)
 
+  sent.length = 0
+  let finishStat
+  statFile = () => new Promise((resolve) => { finishStat = resolve })
+  watched[1].watcher.emit('change', file)
+  await waitUntil(() => finishStat)
   await handlers.get('watch:unfile')(null, file)
+  finishStat({ mtimeMs: 123 })
+  await sleep(0)
+  assert.equal(sent.length, 0, 'a pending stat must not notify a closed watcher')
   assert.equal(watched[1].watcher.closed, true)
 } finally {
   await fs.rm(root, { recursive: true, force: true })

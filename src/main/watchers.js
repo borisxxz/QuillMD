@@ -8,6 +8,7 @@ export { isAbsoluteWatchPath, isRestrictedWatchRoot } from './workspace-watch-po
 export function registerWatcherIpc(ipcMain, {
   sendToRenderer,
   watcherFactory,
+  statFile = fs.stat,
   markdownExtensions = DEFAULT_WATCH_EXTENSIONS
 }) {
   const folderWatchers = new Map()
@@ -33,6 +34,7 @@ export function registerWatcherIpc(ipcMain, {
     const entry = { watcher, timer: null, owners: new Set([String(owner)]) }
     watcher.on('error', (error) => console.error('watch:start error (ignored):', error?.message || error))
     const ping = () => {
+      if (folderWatchers.get(dir) !== entry) return
       clearTimeout(entry.timer)
       entry.timer = setTimeout(() => sendToRenderer('watch:changed', dir), 120)
     }
@@ -64,14 +66,17 @@ export function registerWatcherIpc(ipcMain, {
     })
     const entry = { watcher, timer: null }
     const notify = () => {
+      if (fileWatchers.get(path) !== entry) return
       clearTimeout(entry.timer)
-      entry.timer = setTimeout(async () => {
+      const ticket = entry.timer = setTimeout(async () => {
         let mtimeMs = 0
         try {
-          mtimeMs = (await fs.stat(path)).mtimeMs
+          mtimeMs = (await statFile(path)).mtimeMs
         } catch {
           /* file may have been removed */
         }
+        // A newer change or unwatch can arrive while stat is pending.
+        if (fileWatchers.get(path) !== entry || entry.timer !== ticket) return
         sendToRenderer('file:changed', { path, mtimeMs })
       }, 80)
     }
@@ -85,8 +90,8 @@ export function registerWatcherIpc(ipcMain, {
     const entry = fileWatchers.get(path)
     if (entry) {
       clearTimeout(entry.timer)
-      await entry.watcher.close()
       fileWatchers.delete(path)
+      await entry.watcher.close()
     }
     return true
   })
