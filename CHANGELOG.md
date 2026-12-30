@@ -6,6 +6,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+- 修复 Pandoc 扩展列表读取失败时，新版 Pandoc 被误报为旧版、导出公式可能退化为文本的问题。
 - 桌面端大纲新增反向引用，可查看哪些笔记引用了当前文档、第一处行号和引用次数，并返回来源笔记。
 
 - 桌面版 HTML 导出中心新增 1× 至 3× PNG 导出。超长文档自动分片，已有同名文件不会被替换。

@@ -24,6 +24,16 @@ export function gfmSupportsMathDollars(listExtensionsOutput = '') {
   return /^[+-]tex_math_dollars\s*$/m.test(String(listExtensionsOutput))
 }
 
+// Prefer the executable's own extension list, including for custom builds.
+// A missing or incomplete probe is not evidence that this is an old Pandoc.
+export function resolvePandocMathDollars(version, probe) {
+  if (probe?.code === 0 && !probe.timedOut && /^[+-]\w+\s*$/m.test(probe.stdout)) {
+    return gfmSupportsMathDollars(probe.stdout)
+  }
+  const match = /^(\d+)\.(\d+)\b/.exec(version)
+  return !!match && (+match[1] > 2 || (+match[1] === 2 && +match[2] >= 11))
+}
+
 // `to` names the writer when the extension alone doesn't (.wiki); the other
 // formats keep Pandoc's choice by extension. `mathDollars` false (old Pandoc):
 // plain gfm, formulas stay as text.

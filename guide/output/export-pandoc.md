@@ -5,7 +5,7 @@ description: 安装并连接 Pandoc，将 Markdown 导出为 Word、LaTeX、EPUB
 
 # 使用 Pandoc 导出
 
-<span class="version-badge">适用于 QuillMD v0.0.6</span>
+<span class="version-badge">适用于 QuillMD v0.0.7</span>
 
 QuillMD 不会在安装包中捆绑 Pandoc。你可以自行安装官方 Pandoc，然后由 QuillMD 调用本机工具完成格式转换。
 
@@ -19,6 +19,8 @@ QuillMD 不会在安装包中捆绑 Pandoc。你可以自行安装官方 Pandoc�
 程序路径保存在本机，转换过程直接调用本机的 Pandoc。
 
 建议使用 [Pandoc 2.14](https://pandoc.org/releases.html#pandoc-2.14-2021-05-28) 或更新版本，以便将合并单元格导出到 Word。低于 2.11 的版本还无法识别 `$…$` 和 `$$…$$` 公式，公式会按原文写入文档。设置页和导出结果会提示升级。
+
+QuillMD 会优先读取 Pandoc 的扩展列表来判断公式支持情况。从 v0.0.7 起，如果读取超时或失败，QuillMD 会根据检测到的 Pandoc 版本判断是否启用公式。
 
 ## 导出格式
 

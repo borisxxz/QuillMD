@@ -1,7 +1,7 @@
 import { app, dialog, shell } from 'electron'
 import fs from 'node:fs/promises'
 import { basename, delimiter, dirname, isAbsolute, join } from 'node:path'
-import { buildPandocArgs, gfmSupportsMathDollars, PANDOC_FORMATS, parsePandocVersion, summarizePandocStderr } from './pandoc-core.js'
+import { buildPandocArgs, PANDOC_FORMATS, parsePandocVersion, resolvePandocMathDollars, summarizePandocStderr } from './pandoc-core.js'
 import { runSubprocess } from './subprocess.js'
 import { getSaveDirFor, recordSaveDir } from './export-prefs.js'
 import { applyPandocFigures } from './pandoc-figures.js'
@@ -45,13 +45,9 @@ const probePandoc = async (path) => {
     if (result.timedOut || result.code !== 0) return null
     const version = parsePandocVersion(result.stdout)
     if (!version) return null
-    let mathDollars = false
-    try {
-      const listed = await runSubprocess({ executable: path, args: ['--list-extensions=gfm'], timeoutMs: 5000 })
-      mathDollars = !listed.timedOut && listed.code === 0 && gfmSupportsMathDollars(listed.stdout)
-    } catch {
-      mathDollars = false
-    }
+    const listed = await runSubprocess({ executable: path, args: ['--list-extensions=gfm'], timeoutMs: 5000 })
+      .catch(() => null)
+    const mathDollars = resolvePandocMathDollars(version, listed)
     return { available: true, path, version, mathDollars }
   } catch {
     return null
