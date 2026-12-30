@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import AdjustGroup from '../ui/AdjustGroup.jsx'
 import FontPicker from './FontPicker.jsx'
+import { previewPreference } from '../../hooks/usePreferencePreview.js'
 import {
   PAGE_WIDTH_PRESETS, PAGE_WIDTH_MIN, PAGE_WIDTH_MAX,
   FONT_SIZE_PRESETS, FONT_SIZE_MIN, FONT_SIZE_MAX,
@@ -31,6 +32,11 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
   const fontsLoadedRef = useRef(false)
   const previewRef = useRef(null)
   const [fontFamilies, setFontFamilies] = useState(null)
+  useEffect(() => () => previewPreference('reset'), [])
+  const hover = (key, field, value) => {
+    onHoverFont((current) => ({ ...current, [field]: value }))
+    previewPreference(key, value)
+  }
   const applyPageWidthPreview = useCallback((width) => {
     applyPageWidth(width)
     previewRef.current?.style.setProperty('--settings-preview-page-width', previewPageWidth(width))
@@ -60,7 +66,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             fonts={fontFamilies}
             onLoadFonts={ensureFonts}
             onChange={(fontWrite) => onUpdateSettings({ fontWrite })}
-            onHover={(f) => onHoverFont((h) => ({ ...h, write: f }))}
+            onHover={(f) => hover('fontWrite', 'write', f)}
             footer={
               <button type="button" className="settings-font-footer-link" onClick={() => window.api.openExternal('https://www.foundertype.com/')}>
                 {t('settings.browseMoreFonts')} →
@@ -75,7 +81,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             fonts={fontFamilies}
             onLoadFonts={ensureFonts}
             onChange={(fontWriteLatin) => onUpdateSettings({ fontWriteLatin })}
-            onHover={(f) => onHoverFont((h) => ({ ...h, latin: f }))}
+            onHover={(f) => hover('fontWriteLatin', 'latin', f)}
             t={t}
           />
           <FontPicker
@@ -85,7 +91,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             fonts={fontFamilies}
             onLoadFonts={ensureFonts}
             onChange={(fontMono) => onUpdateSettings({ fontMono })}
-            onHover={(f) => onHoverFont((h) => ({ ...h, mono: f }))}
+            onHover={(f) => hover('fontMono', 'mono', f)}
             footer={
               <button type="button" className="settings-font-footer-link" onClick={() => window.api.openExternal('https://www.nerdfonts.com/font-downloads')}>
                 {t('settings.browseMoreCodeFonts')} →
@@ -97,6 +103,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
         <p className="settings-font-hint">{t('settings.fontHint')}</p>
         <div className="settings-typo-row">
           <AdjustGroup
+            previewKey="fontSize"
             title={t('settings.fontSize')} valueLabel={fontSize + ' px'}
             presets={FONT_SIZE_PRESETS.map((p) => ({ ...p, label: t('settings.font.' + p.id) }))}
             activeIndex={fontIdx} onPick={(p) => onUpdateSettings({ fontSize: p.size })}
@@ -104,7 +111,8 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             onSet={(s) => onUpdateSettings({ fontSize: s })} liveApply={applyFontSize}
           />
           <AdjustGroup
-            title={t('settings.lineHeight')} valueLabel={round1(lineHeight).toFixed(1)}
+            previewKey="lineHeight"
+            title={t('settings.lineHeight')} valueLabel={String(lineHeight)}
             presets={LINE_HEIGHT_PRESETS.map((p) => ({ ...p, label: t('settings.lineHeightPreset.' + p.id) }))}
             activeIndex={lhIdx} onPick={(p) => onUpdateSettings({ lineHeight: p.value })}
             value={lineHeight} min={LINE_HEIGHT_MIN} max={LINE_HEIGHT_MAX} round={round1}
@@ -113,6 +121,7 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
         </div>
         <div className="settings-typo-row">
           <AdjustGroup
+            previewKey="paragraphSpacing"
             title={t('settings.paragraphSpacing')} valueLabel={round1(paragraphSpacing).toFixed(1) + ' em'}
             presets={PARA_SPACING_PRESETS.map((p) => ({ ...p, label: t('settings.paraSpacingPreset.' + p.id) }))}
             activeIndex={psIdx} onPick={(p) => onUpdateSettings({ paragraphSpacing: p.value })}
@@ -120,15 +129,18 @@ export default function TypographyControls({ settings, onUpdateSettings, onHover
             onSet={(v) => onUpdateSettings({ paragraphSpacing: v })} liveApply={applyParagraphSpacing}
           />
           <AdjustGroup
+            previewKey="pageWidth"
             title={t('settings.pageWidth')} valueLabel={isFull ? t('settings.width.full') : pageWidth + ' px'}
             presets={PAGE_WIDTH_PRESETS.map((p) => ({ ...p, label: t('settings.width.' + p.id) }))}
             activeIndex={widthIdx} onPick={(p) => onUpdateSettings({ pageWidth: p.width })}
             value={isFull ? PAGE_WIDTH_MAX : pageWidth} min={PAGE_WIDTH_MIN} max={PAGE_WIDTH_MAX} round={round10}
+            cancelValue={pageWidth}
             onSet={(w) => onUpdateSettings({ pageWidth: w })} liveApply={applyPageWidthPreview}
           />
         </div>
         <div className="settings-typo-row settings-typo-row-single">
           <AdjustGroup
+            previewKey="headingSpacing"
             title={t('settings.headingSpacing')} valueLabel={round1(headingSpacing).toFixed(1) + ' em'}
             presets={HEADING_SPACING_PRESETS.map((p) => ({ ...p, label: t('settings.headingSpacingPreset.' + p.id) }))}
             activeIndex={hsIdx} onPick={(p) => onUpdateSettings({ headingSpacing: p.value })}

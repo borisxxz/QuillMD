@@ -120,17 +120,22 @@ function HistoryCard({ settings, onUpdateSettings, t }) {
       <div className="hm-history-card-foot">
         <span className="hm-history-card-tip"><Icon name="info" size={13} />{t('history.howToOpen')}</span>
         <div className="hm-history-settings-actions">
-          <button type="button" className="settings-action-btn" onClick={openDeletedFiles}>
+          <button type="button" className="settings-action-btn" onClick={window.api.windowRole === 'settings'
+            ? () => window.api.requestMain('deleted') : openDeletedFiles}>
             <Icon name="trash" size={13} />{t('cmd.recentlyDeleted')}
           </button>
-          <button
+          {window.api.windowRole === 'settings' ? (
+            <button type="button" className="settings-action-btn" onClick={() => window.api.requestMain('general')}>
+              {t('settings.openInMain')}
+            </button>
+          ) : <button
             type="button"
             className={`settings-action-btn${confirmClear ? ' hm-history-danger' : ''}`}
             disabled={clearing || !usage?.versions}
             onClick={clear}
           >
             {clearing ? t('history.clearing') : confirmClear ? t('history.clearConfirm') : t('history.clear')}
-          </button>
+          </button>}
         </div>
       </div>
       {error && <div className="settings-row-desc hm-history-settings-error">{error}</div>}
@@ -140,7 +145,7 @@ function HistoryCard({ settings, onUpdateSettings, t }) {
 
 export default function SaveRecoverySettings({ settings, onUpdateSettings, syncAutoSave = false, t }) {
   const mobile = window.api?.platform === 'ios' || window.api?.platform === 'android'
-  const history = historySupported()
+  const history = historySupported() || typeof window.api.historyUsage === 'function'
   if (mobile && !history) return null
   return (
     <section className="settings-block hm-save-recovery">

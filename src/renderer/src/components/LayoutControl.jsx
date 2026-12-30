@@ -94,7 +94,7 @@ export default function LayoutControl({
           <div className="hm-pop-sep" />
           <AdjustGroup
             title={t('settings.lineHeight')}
-            valueLabel={round1(lineHeight).toFixed(1)}
+            valueLabel={String(lineHeight)}
             presets={LINE_HEIGHT_PRESETS.map((p) => ({ ...p, label: t('settings.lineHeightPreset.' + p.id) }))}
             activeIndex={lhIdx}
             onPick={(p) => onSetLineHeight(p.value)}
@@ -141,6 +141,7 @@ export default function LayoutControl({
             activeIndex={widthIdx}
             onPick={(p) => onSetPageWidth(p.width)}
             value={isFull ? PAGE_WIDTH_MAX : pageWidth}
+            cancelValue={pageWidth}
             min={PAGE_WIDTH_MIN}
             max={PAGE_WIDTH_MAX}
             round={round10}

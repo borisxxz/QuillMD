@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; font-src data:; frame-src 'self' about:; base-uri 'none'; form-action 'none'">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>QuillMD</title>
+  </head>
+  <body>
+    <main class="image-preview-window" data-state="loading">
+      <header>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m5 20 7-7 3 3 3-3 3 3"/>
+        </svg>
+        <div class="title"><h1 data-text="title"></h1><span id="image-source"></span></div>
+        <button id="image-source-focus" data-text="source"></button>
+      </header>
+      <div id="image-conflict" role="alert" hidden>
+        <span></span><button id="image-keep" data-text="keep"></button>
+      </div>
+      <div class="body">
+        <aside>
+          <fieldset id="image-options">
+            <legend data-text="options"></legend>
+            <label for="image-theme" data-text="theme"></label><select id="image-theme"></select>
+            <label for="image-width" data-text="width"></label><select id="image-width"></select>
+            <label for="image-scale" data-text="scale"></label><select id="image-scale"></select>
+            <div class="line"><label for="image-font" data-text="font"></label><output for="image-font"></output></div>
+            <input id="image-font" type="range" min="12" max="24" value="17">
+            <div class="line"><label for="image-line-height" data-text="height"></label><output for="image-line-height"></output></div>
+            <input id="image-line-height" type="range" min="1.4" max="2.4" value="1.8" step=".1">
+            <label class="check"><input id="image-title" type="checkbox"><span data-text="includeTitle"></span></label>
+            <label class="check"><input id="image-toc" type="checkbox"><span data-text="includeToc"></span></label>
+            <p data-text="note"></p>
+          </fieldset>
+        </aside>
+        <section>
+          <div class="line preview-bar"><strong data-text="preview"></strong><span id="image-dimensions"></span></div>
+          <div class="stage"><div id="image-frame"></div></div>
+        </section>
+      </div>
+      <footer>
+        <div id="image-status" role="status" aria-live="polite"></div>
+        <button id="image-cancel" data-text="cancel"></button>
+        <button id="image-save" class="primary" data-text="save" disabled></button>
+      </footer>
+    </main>
+    <script type="module" src="./src/components/image-export/image-preview.js"></script>
+  </body>
+</html>

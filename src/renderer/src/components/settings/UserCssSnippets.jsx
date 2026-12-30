@@ -21,7 +21,10 @@ export default function UserCssSnippets({
     [settings.userCssSnippets, settings.userCss]
   )
   const cssRef = useRef(null)
+  const nameRef = useRef(null)
   const timerRef = useRef(null)
+  const draftRef = useRef(null)
+  const flushRef = useRef(null)
   const active = snippets.find((snippet) => snippet.id === activeSnippetId) || snippets[0]
   const activeId = active?.id
   const activeIndex = snippets.findIndex((snippet) => snippet.id === active?.id)
@@ -29,24 +32,43 @@ export default function UserCssSnippets({
   useEffect(() => {
     if (activeId && activeId !== activeSnippetId) onActiveSnippetIdChange(activeId)
   }, [activeId, activeSnippetId, onActiveSnippetIdChange])
-  useEffect(() => () => clearTimeout(timerRef.current), [])
+  // The native close button can unload the window without blurring the
+  // textarea. Keep a copy of the actual edit until its debounce completes.
+  useEffect(() => {
+    const flush = () => flushRef.current?.()
+    const events = ['blur', 'pagehide', 'beforeunload']
+    for (const event of events) window.addEventListener(event, flush)
+    return () => {
+      for (const event of events) window.removeEventListener(event, flush)
+      flush()
+    }
+  }, [])
+
+  useEffect(() => {
+    const draft = draftRef.current
+    if (!active || draft?.id === active.id) return
+    if (cssRef.current && cssRef.current.value !== active.css) cssRef.current.value = active.css
+    if (nameRef.current && nameRef.current.value !== active.name) nameRef.current.value = active.name
+  }, [active])
 
   const update = (next) => onUpdateSettings({ userCssSnippets: next })
   const updateSnippet = (id, patch, source = snippets) => update(source.map((snippet) =>
     snippet.id === id ? { ...snippet, ...patch } : snippet
   ))
   const flushCss = () => {
-    const value = cssRef.current?.value
-    const next = active && typeof value === 'string' && value !== active.css
-      ? snippets.map((snippet) => snippet.id === active.id ? { ...snippet, css: value } : snippet)
-      : snippets
-    if (next !== snippets) update(next)
     clearTimeout(timerRef.current)
+    const draft = draftRef.current
+    if (!draft) return snippets
+    draftRef.current = null
+    const next = snippets.map((snippet) => snippet.id === draft.id ? { ...snippet, ...draft } : snippet)
+    update(next)
     return next
   }
-  const updateActiveSnippet = (patch) => {
-    if (!active) return
-    updateSnippet(active.id, patch, flushCss())
+  flushRef.current = flushCss
+  const edit = (patch) => {
+    draftRef.current = { ...draftRef.current, id: active.id, ...patch }
+    clearTimeout(timerRef.current)
+    if ('css' in patch) timerRef.current = setTimeout(() => flushRef.current(), 300)
   }
   const selectSnippet = (id) => {
     flushCss()
@@ -126,12 +148,17 @@ export default function UserCssSnippets({
           <div className="settings-css-editor-head">
             <input
               key={active.id}
+              ref={nameRef}
               className="settings-css-name-input"
               defaultValue={active.name}
               maxLength={80}
               placeholder={t('settings.cssSnippetNamePlaceholder')}
               aria-label={t('settings.cssSnippetName')}
-              onBlur={(event) => updateActiveSnippet({ name: event.target.value.trim() })}
+              onInput={(event) => edit({ name: event.currentTarget.value.trim() })}
+              onBlur={(event) => {
+                edit({ name: event.currentTarget.value.trim() })
+                flushCss()
+              }}
             />
             <div className="settings-css-actions">
               <button type="button" className="settings-icon-action" title={t('settings.cssSnippetMoveUp')} aria-label={t('settings.cssSnippetMoveUp')} disabled={activeIndex <= 0} onClick={() => moveActive(-1)}><Icon name="chevron-up" size={16} /></button>
@@ -150,11 +177,7 @@ export default function UserCssSnippets({
             autoCapitalize="off"
             autoCorrect="off"
             placeholder={t('settings.customCssPlaceholder')}
-            onChange={(event) => {
-              const value = event.target.value
-              clearTimeout(timerRef.current)
-              timerRef.current = setTimeout(() => updateSnippet(active.id, { css: value }), 300)
-            }}
+            onInput={(event) => edit({ css: event.currentTarget.value })}
             onBlur={flushCss}
           />
           <div className="settings-css-foot">

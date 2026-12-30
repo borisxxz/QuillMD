@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
+import { DEFAULT_SETTINGS } from '../src/renderer/src/settings.js'
 
 const dir = await mkdtemp(join(tmpdir(), 'quill-ui-zoom-'))
 const file = join(dir, 'layout.md')
@@ -15,6 +16,8 @@ const pref = "JSON.parse(localStorage.getItem('horsemd.settings.v1') || '{}')"
 const zoom = "Number(document.documentElement.style.getPropertyValue('--hm-ui-zoom'))"
 const editor = "[...document.querySelectorAll('.ProseMirror')].find((el) => el.offsetParent)"
 let app
+let zoomChanged = false
+let fontChanged = false
 async function waitFor(expression, label) {
   const end = Date.now() + 25000
   do {
@@ -38,8 +41,10 @@ async function checkDocument(scale, expectedFont = 16) {
       fontSetting: ${pref}.fontSize
     }
   })()`, 'document at ' + scale)
-  assert.equal(metrics.saved, scale * 100)
-  assert.equal(metrics.fontSetting, expectedFont)
+  // The shared store writes only changed fields. Require an explicit saved
+  // value after each control's first edit, including reset and relaunch.
+  assert.equal(!zoomChanged && metrics.saved === undefined ? DEFAULT_SETTINGS.uiZoom : metrics.saved, scale * 100)
+  assert.equal(!fontChanged && metrics.fontSetting === undefined ? DEFAULT_SETTINGS.fontSize : metrics.fontSetting, expectedFont)
   assert.ok(Math.abs(metrics.font - expectedFont) < 0.25, JSON.stringify(metrics))
   assert.ok(Math.abs(metrics.image - 240) < 2, JSON.stringify(metrics))
   return metrics.width
@@ -88,6 +93,7 @@ async function checkSourceAndWheel() {
       p.dispatchEvent(new KeyboardEvent('keyup', { key: 'Control', bubbles: true }))
     })()`)
     await waitFor(`${pref}.fontSize === ${expected}`, 'Ctrl+wheel at 200%')
+    fontChanged = true
     await checkDocument(2, expected)
   }
 }
@@ -142,6 +148,7 @@ async function selectZoom(percent) {
   })()`)
   assert.deepEqual(options, [80, 90, 100, 110, 120, 130, 140, 150, 175, 200])
   await waitFor(`${pref}.uiZoom === ${percent} && ${zoom} === ${percent / 100}`, 'persisted zoom')
+  zoomChanged = true
   await sleep(200)
   assert.ok(await app.evaluate(`(() => {
     const el = document.querySelector('${selector}')

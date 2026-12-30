@@ -55,7 +55,7 @@ export default function PdfExportStudio({ request, saving, saveError, onCancel, 
   useEffect(() => {
     const current = loadSettings()
     if (current.lastPdfDensityPreset === options.densityPreset) return
-    saveSettings({ ...current, lastPdfDensityPreset: options.densityPreset })
+    saveSettings({ ...current, lastPdfDensityPreset: options.densityPreset }, current)
   }, [options.densityPreset])
 
   const canSave = preview.status === 'ready' && !!preview.token && !normalized.error && !saving

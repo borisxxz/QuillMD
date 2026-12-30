@@ -23,12 +23,16 @@ export default function FilesSettings({ settings, onUpdateSettings, t }) {
       <section className="settings-block">
         <h2 className="settings-block-title">{t('settings.imageHost')}</h2>
         <p className="settings-block-desc">{t('settings.imageHostDesc')}</p>
-        <input
+        {window.api.windowRole === 'settings' ? (
+          <button type="button" className="settings-link-btn" onClick={() => window.api.requestMain('files')}>
+            {t('settings.openInMain')}
+          </button>
+        ) : <input
           className="settings-input" type="text" spellCheck={false}
           placeholder={t('settings.imageHostPlaceholder')}
           value={settings.imageUploadCommand || ''}
           onChange={(e) => onUpdateSettings({ imageUploadCommand: e.target.value })}
-        />
+        />}
       </section>
       {window.api.capabilities?.pandocExport && <DocumentToolsSettings t={t} />}
     </>

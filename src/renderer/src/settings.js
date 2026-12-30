@@ -305,20 +305,20 @@ function normalizeSourceFontOffset(v) {
 
 function normalizeInRange(v, min, max, def) {
   const n = Number(v)
-  if (!Number.isFinite(n)) return def
+  // The standard line-height preset (1.85) lies between slider ticks.
+  if (!Number.isFinite(n) || n === def) return def
   return Math.min(max, Math.max(min, round1(n)))
 }
 
-export function loadSettings() {
+export function settingsFromRecord(raw, startupZoom = DEFAULT_UI_ZOOM) {
   try {
-    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
     const legacyDefaultWidth = Number(raw.layoutWidthVersion || 0) < CURRENT_LAYOUT_WIDTH_VERSION && raw.pageWidth === 800
     return {
       themeMode: raw.themeMode === 'system' ? 'system' : 'manual',
       systemLightTheme: normalizeThemeId(raw.systemLightTheme, 'light'),
       systemDarkTheme: normalizeThemeId(raw.systemDarkTheme, 'dark'),
       pageWidth: legacyDefaultWidth ? DEFAULT_PAGE_WIDTH : normalizeWidth(raw.pageWidth ?? DEFAULT_PAGE_WIDTH),
-      uiZoom: normalizeUiZoom(raw.uiZoom, normalizeUiZoom(globalThis.window?.api?.uiZoomAtStart)),
+      uiZoom: normalizeUiZoom(raw.uiZoom, normalizeUiZoom(startupZoom)),
       layoutWidthVersion: CURRENT_LAYOUT_WIDTH_VERSION,
       fontSize: normalizeFontSize(raw.fontSize ?? DEFAULT_FONT_SIZE),
       sourceFontOffset: normalizeSourceFontOffset(raw.sourceFontOffset),
@@ -387,41 +387,44 @@ export function loadSettings() {
   }
 }
 
-export function saveSettings(s, previous) {
+export function loadSettings() {
   try {
-    // A zoom-only edit may race another window's unrelated preferences.
-    // Patch the newest stored record, and never echo a reflected change.
-    if (previous && s.uiZoom !== previous.uiZoom &&
-        Object.keys(s).every((key) => key === 'uiZoom' || s[key] === previous[key])) {
-      const current = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null')
-      if (current && typeof current === 'object' && !Array.isArray(current)) {
-        if (current.uiZoom === s.uiZoom) return
-        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...current, uiZoom: s.uiZoom }))
-        return
-      }
-    }
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
+    const raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}')
+    return settingsFromRecord(raw, globalThis.window?.api?.uiZoomAtStart)
   } catch {
-    /* quota / serialization failure — skip */
+    return { ...DEFAULT_SETTINGS }
   }
 }
 
-// Only mirror the zoom field. Never accept another window's offline flag,
-// tray preferences or other cached state as an instruction to the host.
-export function observeUiZoom(onChange) {
-  const onStorage = (event) => {
-    if (event.key !== SETTINGS_KEY || event.storageArea !== localStorage) return
-    try {
-      if (!event.newValue || event.newValue !== localStorage.getItem(SETTINGS_KEY)) return
-      const next = JSON.parse(event.newValue)?.uiZoom
-      // Two queued writes (zoom, then e.g. font) can supersede the first
-      // event. Compare against local React state, not the second oldValue.
-      if (!Number.isFinite(next)) return
-      onChange(normalizeUiZoom(next))
-    } catch { /* malformed or inaccessible preference record */ }
+// A partial change must not put a stale snapshot of another window's edits
+// back into storage. Keep unrelated values, including forward-compatible keys.
+export function saveSettings(settings, previous, storage) {
+  try {
+    const target = storage || localStorage
+    const value = target.getItem(SETTINGS_KEY)
+    let raw
+    try { raw = JSON.parse(value || '{}') } catch { /* Repair malformed JSON on the next edit. */ }
+    const current = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {}
+    const patch = {}
+    for (const key of Object.keys(settings)) {
+      if (Object.hasOwn(DEFAULT_SETTINGS, key) && (!previous || settings[key] !== previous[key])) {
+        patch[key] = settings[key]
+      }
+    }
+    if (!Object.keys(patch).length) return true
+    if ('pageWidth' in patch) patch.layoutWidthVersion = CURRENT_LAYOUT_WIDTH_VERSION
+    // Old records default the Latin font to the Chinese one. A later Chinese
+    // font change must not implicitly change the other picker on reopen.
+    if ('fontWrite' in patch && !('fontWriteLatin' in patch) && typeof current.fontWriteLatin !== 'string') {
+      patch.fontWriteLatin = typeof current.fontWrite === 'string' ? current.fontWrite : ''
+    }
+    const next = JSON.stringify({ ...current, ...patch })
+    if (next !== value) target.setItem(SETTINGS_KEY, next)
+    return true
+  } catch {
+    /* Storage may be unavailable. Keep the live preference in this window. */
+    return false
   }
-  window.addEventListener('storage', onStorage)
-  return () => window.removeEventListener('storage', onStorage)
 }
 
 export function applyUiZoom(value) {

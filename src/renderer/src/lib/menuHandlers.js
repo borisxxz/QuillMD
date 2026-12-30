@@ -28,6 +28,7 @@ const COMMAND_PALETTE_ICONS = {
   'file.attach': 'paperclip',
   'file.exportPdf': 'file',
   'file.exportHtml': 'globe',
+  'file.exportImage': 'image',
   'file.exportPandocDocx': 'file',
   'file.exportPandocEpub': 'file',
   'file.exportPandocLatex': 'file',
@@ -65,6 +66,7 @@ export const SETTINGS_BACKGROUND_HANDLERS = new Set([
   'attachFile',
   'exportPdf',
   'exportHtml',
+  'exportImage',
   'exportPandocDocx',
   'exportPandocEpub',
   'exportPandocLatex',
@@ -118,6 +120,7 @@ export function createMenuHandlers({
   setSidebarOpen,
   setSidebarMode,
   setPaletteOpen,
+  openSettings,
   toggleImmersive,
   toggleReadingMode,
   isReadOnly,
@@ -148,6 +151,7 @@ export function createMenuHandlers({
   review,
   requestPdfExport,
   requestHtmlExport,
+  requestImageExport,
   requestPandocExport
 }) {
   const exportRendered = async (kind) => {
@@ -195,6 +199,7 @@ export function createMenuHandlers({
     deletedFiles: () => deletedFiles?.(),
     exportPdf: () => exportRendered('pdf'),
     exportHtml: () => exportRendered('html'),
+    exportImage: () => requestImageExport(pickEditableId()),
     exportPandocDocx: () => exportPandoc('docx'),
     exportPandocEpub: () => exportPandoc('epub'),
     exportPandocLatex: () => exportPandoc('latex'),
@@ -203,6 +208,7 @@ export function createMenuHandlers({
     exportPandocMediawiki: () => exportPandoc('mediawiki'),
     exportPandocTxt: () => exportPandoc('txt'),
     closeTab: () => activeId && closeTab(activeId),
+    settings: () => openSettings(),
     palette: () => setPaletteOpen((v) => !v),
     toggleSidebar: () => setSidebarOpen((v) => !v),
     toggleImmersive: () => toggleImmersive?.(),

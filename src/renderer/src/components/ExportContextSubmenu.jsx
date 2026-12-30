@@ -17,6 +17,7 @@ export default function ExportContextSubmenu({
   itemClassName = '',
   onExportPdf,
   onExportHtml,
+  onExportImage,
   onExportPandoc,
   onClose
 }) {
@@ -115,6 +116,9 @@ export default function ExportContextSubmenu({
     >
       {pdfEnabled && <button type="button" role="menuitem" onClick={run(onExportPdf)}>{t('export.formatPdf')}</button>}
       {htmlEnabled && <button type="button" role="menuitem" onClick={run(onExportHtml)}>{t('export.formatHtml')}</button>}
+      {htmlEnabled && onExportImage && window.api.openImagePreview && (
+        <button type="button" role="menuitem" onClick={run(onExportImage)}>{t('export.formatImage')}</button>
+      )}
       {pandocEnabled && (pdfEnabled || htmlEnabled) && <div className="context-submenu-sep" />}
       {pandocEnabled && PANDOC_FORMATS.map(([format, label]) => (
         <button key={format} type="button" role="menuitem" onClick={run(() => onExportPandoc(format))}>

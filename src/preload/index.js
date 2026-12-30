@@ -22,6 +22,13 @@ const uiZoomAtStart = (() => {
 })()
 
 const api = {
+  windowRole: 'main',
+  openSettingsWindow: (options) => ipcRenderer.invoke('settings-window:open', options),
+  onOpenSettings: on('settings:open'),
+  onSettingsMainAction: on('settings:main'),
+  onSettingsClosed: on('settings:closed'),
+  onPreferencePreview: on('settings:preview'),
+  publishSettingsStatus: (status) => ipcRenderer.send('settings-window:status', status),
   uiZoomAtStart,
   setUiZoom,
   onUiZoomStep: on('window:uiZoomStep'),
@@ -40,6 +47,8 @@ const api = {
   saveHTMLPreview: (token, defaultName) =>
     ipcRenderer.invoke('html:savePreview', { token, defaultName }),
   savePNGPreview: (token, pngScale) => ipcRenderer.invoke('html:savePreview', { token, pngScale }),
+  openImagePreview: (payload) => ipcRenderer.invoke('image-preview:open', payload),
+  onFocusImageSource: on('image-preview:focus-source'),
   disposeHTMLPreview: (token) => ipcRenderer.invoke('html:disposePreview', token),
   detectPandoc: () => ipcRenderer.invoke('pandoc:detect'),
   selectPandocExecutable: () => ipcRenderer.invoke('pandoc:selectExecutable'),
@@ -207,6 +216,7 @@ const api = {
   // assigning `window.api.capabilities` from the renderer throws ("object is not
   // extensible") and white-screens the app. Desktop supports everything.
   capabilities: {
+    settingsWindow: true,
     customThemes: true,
     folderWorkspace: true,
     watch: true,

@@ -80,6 +80,7 @@ export default function DocumentAppearanceSettings({
         <h2 className="settings-block-title">{t('settings.sourceMode')}</h2>
         <p className="settings-block-desc">{t('settings.sourceFontDesc')}</p>
         <AdjustGroup
+          previewKey="sourceFontOffset"
           title={t('settings.sourceFontOffset')}
           valueLabel={`${offsetLabel} · ${sourcePx}px`}
           presets={SOURCE_FONT_OFFSET_PRESETS.map((preset) => ({

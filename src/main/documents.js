@@ -2,12 +2,14 @@ import { dialog } from 'electron'
 import { createPdfExportService } from './pdf-export.js'
 import { createPandocExportService } from './pandoc-export.js'
 import { createHtmlExportService } from './html-export.js'
+import { registerImagePreview } from './image-preview.js'
 
-export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, markdownExtensions, isTrustedSender }) {
+export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, markdownExtensions, isTrustedSender, isPreferenceSender }) {
   const pdfExport = createPdfExportService({ getMainWindow })
   const htmlExport = createHtmlExportService({ getMainWindow })
   const pandocExport = createPandocExportService({ getMainWindow, getUserDataPath })
   const trusted = (event) => !isTrustedSender || isTrustedSender(event)
+  registerImagePreview(ipcMain, { getMainWindow, trusted })
   ipcMain.handle('dialog:openFiles', async () => {
     const res = await dialog.showOpenDialog(getMainWindow(), {
       properties: ['openFile', 'multiSelections'],
@@ -58,10 +60,10 @@ export function registerDocumentIpc(ipcMain, { getMainWindow, getUserDataPath, m
   ipcMain.handle('html:disposePreview', (event, token) => trusted(event)
     ? htmlExport.disposePreview(event, token)
     : false)
-  ipcMain.handle('pandoc:detect', (event) => trusted(event)
+  ipcMain.handle('pandoc:detect', (event) => (isPreferenceSender || trusted)(event)
     ? pandocExport.detect()
     : { available: false, path: null, version: null, error: 'Untrusted renderer.' })
-  ipcMain.handle('pandoc:selectExecutable', (event) => trusted(event)
+  ipcMain.handle('pandoc:selectExecutable', (event) => (isPreferenceSender || trusted)(event)
     ? pandocExport.chooseExecutable()
     : { ok: false, error: 'Untrusted renderer.' })
   ipcMain.handle('pandoc:export', (event, payload) => trusted(event)

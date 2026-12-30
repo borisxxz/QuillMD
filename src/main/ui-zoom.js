@@ -1,8 +1,8 @@
-// Adapted from HorseMD 54757fc (MIT). Only the editor is allowed to change
+// Adapted from HorseMD 54757fc (MIT). Only editor and settings can change
 // page zoom. Print, export and conversion windows must stay at their own size.
 import { DEFAULT_UI_ZOOM, normalizeUiZoom } from '../shared/ui-zoom.js'
 
-export function createUiZoom({ ipcMain, isTrustedSender, getMainWindow, platform = process.platform }) {
+export function createUiZoom({ ipcMain, isTrustedSender, getMainWindow, getSettingsWindow = () => null, platform = process.platform }) {
   // The preload calls this before first paint. With no saved preference keep
   // Chromium's old View-menu zoom, clamped to the supported range.
   ipcMain.on('window:uiZoom', (event, percent) => {
@@ -16,14 +16,17 @@ export function createUiZoom({ ipcMain, isTrustedSender, getMainWindow, platform
     if (current !== next / 100) contents.setZoomFactor(next / 100)
     if (platform === 'darwin') {
       // Native traffic lights do not follow the 40px custom title bar.
-      getMainWindow()?.setWindowButtonPosition({ x: 14, y: Math.round((40 * next / 100 - 12) / 2) })
+      const settings = getSettingsWindow()
+      const target = settings?.webContents === contents ? settings : getMainWindow()
+      target?.setWindowButtonPosition({ x: 14, y: Math.round((40 * next / 100 - 12) / 2) })
     }
     event.returnValue = next
   })
 
   function step(direction) {
-    return () => {
-      const win = getMainWindow()
+    return (_item, focused) => {
+      const win = focused || getMainWindow()
+      if (focused && focused !== getMainWindow() && focused !== getSettingsWindow()) return
       if (win && !win.isDestroyed()) win.webContents.send('window:uiZoomStep', direction)
     }
   }

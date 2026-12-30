@@ -4,8 +4,9 @@ import assert from 'node:assert/strict'
 import { createUiZoom } from '../src/main/ui-zoom.js'
 import { UI_ZOOM_STEPS, normalizeUiZoom, stepUiZoom } from '../src/shared/ui-zoom.js'
 import {
-  SETTINGS_KEY, applyUiZoom, loadSettings, observeUiZoom, saveSettings
+  SETTINGS_KEY, applyUiZoom, loadSettings, saveSettings
 } from '../src/renderer/src/settings.js'
+import { createSharedPreferences } from '../src/renderer/src/lib/shared-preferences.js'
 
 for (const value of [undefined, null, '175', false, {}, NaN, Infinity]) {
   assert.equal(normalizeUiZoom(value), 100)
@@ -85,29 +86,28 @@ applyUiZoom(reopened.uiZoom)
 assert.equal(factor, 1.75)
 assert.equal(css.get('--hm-ui-zoom'), '1.75')
 assert.deepEqual(lights, { x: 14, y: 29 })
+window.localStorage = localStorage
+const store = createSharedPreferences({ host: window })
 const observed = []
-let local = reopened
-const stop = observeUiZoom((uiZoom) => {
-  observed.push(uiZoom)
-  const next = { ...local, uiZoom }
-  saveSettings(next, local)
-  local = next
-  applyUiZoom(uiZoom)
+const stop = store.subscribe(() => {
+  const { settings } = store.getSnapshot()
+  observed.push(settings.uiZoom)
+  applyUiZoom(settings.uiZoom)
 })
-const broadcast = (key, storageArea = localStorage, newValue = storage.get(key), oldValue = null) =>
-  window.dispatchEvent(Object.assign(new Event('storage'), { key, storageArea, newValue, oldValue }))
+const broadcast = (key, storageArea = localStorage, newValue = storage.get(key)) =>
+  window.dispatchEvent(Object.assign(new Event('storage'), { key, storageArea, newValue }))
 const stale = storage.get(SETTINGS_KEY)
 const remote = { ...reopened, uiZoom: 80, offlineMode: false, fontSize: 13, closeToTray: true }
 saveSettings(remote)
 broadcast('unrelated')
 broadcast(SETTINGS_KEY, {})
-broadcast(SETTINGS_KEY, localStorage, stale)
-broadcast(SETTINGS_KEY, localStorage, null)
 assert.equal(factor, 1.75)
-// A later font change with the same zoom superseded the original event.
-broadcast(SETTINGS_KEY, localStorage, storage.get(SETTINGS_KEY), JSON.stringify({ uiZoom: 80 }))
+// An older event must load today's values, never the snapshot on the event.
+broadcast(SETTINGS_KEY, localStorage, stale)
+broadcast(SETTINGS_KEY)
 assert.equal(factor, 0.8)
-assert.deepEqual(local, { ...reopened, uiZoom: 80 })
+const local = store.getSnapshot().settings
+assert.deepEqual(local, { ...remote, offlineMode: true })
 assert.equal(local.offlineMode, true)
 assert.deepEqual(JSON.parse(storage.get(SETTINGS_KEY)), remote)
 saveSettings({ ...local, uiZoom: 130 }, local)

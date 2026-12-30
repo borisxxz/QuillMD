@@ -1,0 +1,100 @@
+* { box-sizing: border-box; }
+:root {
+  color-scheme: light dark;
+  --panel: #fff;
+  --desk: #e8e9eb;
+  --ink: #25282c;
+  --muted: #555c65;
+  --accent: #a44311;
+  --solid: #fff;
+  --border: #c9cdd3;
+  --error: #ad2229;
+  font: 14px/1.45 'Segoe UI', 'Microsoft YaHei', system-ui, sans-serif;
+  background: var(--panel);
+  color: var(--ink);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --panel: #24262a;
+    --desk: #16171a;
+    --ink: #f4f5f7;
+    --muted: #c1c5ce;
+    --accent: #ffb273;
+    --solid: #281508;
+    --border: #555b66;
+    --error: #ff9699;
+  }
+}
+body, h1, p, fieldset, button, input { margin: 0; }
+button, input, select { font: inherit; color: inherit; accent-color: var(--accent); }
+button, select {
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 12px;
+  background: var(--panel);
+  cursor: pointer;
+}
+button:not(:disabled):hover, select:hover { border-color: var(--accent); }
+button.primary { background: var(--accent); color: var(--solid); font-weight: 600; border-color: var(--accent); }
+button.primary:not(:disabled):hover { filter: brightness(1.1); }
+button:disabled, fieldset:disabled { opacity: .58; cursor: default; }
+:focus-visible, button:focus { outline: 2px solid var(--accent); outline-offset: 2px; }
+.image-preview-window {
+  height: 100vh;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+}
+.image-preview-window:has(#image-conflict:not([hidden])) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+#image-conflict:not([hidden]) {
+  padding: 8px 18px;
+  background: var(--desk);
+  border-inline-start: 4px solid var(--accent);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+#image-conflict span { flex: 1; overflow-wrap: anywhere; max-height: 5.8em; overflow: auto; }
+header, footer, .line, .check { display: flex; align-items: center; gap: 10px; }
+header, footer { padding: 12px 20px; }
+header { border-bottom: 1px solid var(--border); }
+header svg { color: var(--accent); }
+.title, #image-status { flex: 1; min-width: 0; }
+h1 { font-size: 16px; }
+#image-source { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#image-source, #image-status, p, #image-dimensions, output { font-size: 13px; color: var(--muted); }
+.body {
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  grid-template-columns: clamp(212px, 27vw, 286px) minmax(0, 1fr);
+}
+aside { overflow: auto; padding: 18px; border-right: 1px solid var(--border); }
+fieldset { border: 0; padding: 0; min-width: 0; }
+legend { padding: 0; font-weight: 650; }
+label, select { display: block; }
+label:not(.check) { font-weight: 500; }
+fieldset > label:not(.check), fieldset .line { margin-top: 16px; }
+select, input[type="range"] { width: 100%; margin-top: 5px; }
+input[type="range"] { min-height: 24px; }
+input[type="checkbox"] { width: 16px; height: 16px; }
+.check { min-height: 36px; cursor: pointer; }
+p { margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--border); }
+.line { justify-content: space-between; font-variant-numeric: tabular-nums; }
+section { min-width: 0; min-height: 0; display: grid; grid-template-rows: auto minmax(0,1fr); grid-template-columns: minmax(0, 1fr); background: var(--desk); }
+.preview-bar { padding: 14px 18px; flex-wrap: wrap; }
+.stage { padding: 0 16px 16px; min-height: 0; min-width: 0; }
+/* The frame lays out at full export width before scaling. Keep its intrinsic
+   size out of both grid axes, so it cannot displace or cover the footer. */
+#image-frame { position: relative; contain: strict; height: 100%; overflow: hidden; box-shadow: 0 2px 12px #0002; }
+iframe { position: absolute; left: 0; top: 0; display: block; border: 0; transform-origin: top left; }
+footer { border-top: 1px solid var(--border); }
+#image-status { max-height: 4.5em; overflow: auto; overflow-wrap: anywhere; }
+#image-status[data-error="true"] { color: var(--error); }
+@media (max-width: 720px) {
+  header, footer, aside { padding: 10px 12px; }
+  button { padding-inline: 9px; }
+  .stage { padding: 0 8px 8px; }
+  .preview-bar { padding: 10px; }
+}

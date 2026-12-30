@@ -284,6 +284,7 @@ const capabilities = {
   folderWorkspace: false, // iOS sandbox; Android SAF comes later
   watch: false,
   windowControls: false,
+  settingsWindow: false,
   closeToTray: false,
   globalShortcuts: false,
   devtools: false,

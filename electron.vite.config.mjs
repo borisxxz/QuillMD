@@ -31,7 +31,11 @@ export default defineConfig({
   preload: {
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/preload/index.js') },
+        input: {
+          index: resolve(__dirname, 'src/preload/index.js'),
+          settings: resolve(__dirname, 'src/preload/settings.js'),
+          'image-preview': resolve(__dirname, 'src/preload/image-preview.js')
+        },
         output: {
           format: 'cjs',
           entryFileNames: '[name].cjs'
@@ -52,7 +56,10 @@ export default defineConfig({
     },
     build: {
       rollupOptions: {
-        input: { index: resolve(__dirname, 'src/renderer/index.html') }
+        input: {
+          index: resolve(__dirname, 'src/renderer/index.html'),
+          'image-preview': resolve(__dirname, 'src/renderer/image-preview.html')
+        }
       }
     },
     plugins: [react()]

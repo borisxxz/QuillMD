@@ -75,6 +75,7 @@ export function useFileOps({
   setSaveNameState,
   requestPdfExport,
   requestHtmlExport,
+  requestImageExport,
   requestPandocExport,
   setSidebarOpen,
   initialFolderRoots,
@@ -767,6 +768,11 @@ export function useFileOps({
     [exportPathAsRendered]
   )
 
+  const exportPathToImage = useCallback(async (path) => {
+    const tab = await resolveExportTab(path)
+    if (tab) await requestImageExport(tab.id)
+  }, [resolveExportTab, requestImageExport])
+
   const exportPathWithPandoc = useCallback(async (path, format) => {
     const tab = await resolveExportTab(path)
     if (!tab) return
@@ -863,6 +869,7 @@ export function useFileOps({
     commitMobileSave,
     exportPathToPdf,
     exportPathToHtml,
+    exportPathToImage,
     exportPathWithPandoc,
     ...workspace,
     reloadTabFromDisk

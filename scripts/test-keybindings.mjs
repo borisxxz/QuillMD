@@ -5,7 +5,7 @@ import { COMMAND_CATEGORIES, COMMAND_DEFINITIONS, getCommandHandler, resolveComm
 import { DEFAULT_MENU_ACCELERATORS, defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from '../src/main/menu-keybindings.js'
 import { assertValidCommandDefinitions, validateCommandDefinitions } from '../src/renderer/src/lib/commands/command-registry.js'
 import { buildElectronAcceleratorPayload, buildGlobalAcceleratorPayload } from '../src/renderer/src/lib/commands/electron-accelerators.js'
-import { findKeybindingConflicts } from '../src/renderer/src/lib/commands/keybinding-conflicts.js'
+import { findKeybindingConflicts, getConflictsForCommand } from '../src/renderer/src/lib/commands/keybinding-conflicts.js'
 import { getReservedKeybindingReason, isAlwaysReservedKeybinding, isReservedKeybinding } from '../src/renderer/src/lib/commands/keybinding-reserved.js'
 import { getCommandShortcut, labelWithShortcut } from '../src/renderer/src/lib/commands/shortcut-labels.js'
 import {
@@ -20,6 +20,7 @@ import {
   getEffectiveKeybindingMap,
   loadKeybindingState,
   normalizeKeybindingOverrides,
+  resetCommandKeybindings,
   saveKeybindingState,
   setCommandKeybindings
 } from '../src/renderer/src/lib/commands/keybinding-store.js'
@@ -150,9 +151,54 @@ assert.deepEqual(saveKeybindingState({
 
 const commandsWithDefaults = COMMAND_DEFINITIONS.filter((command) => command.defaultKeybindings?.length)
 assert.ok(commandsWithDefaults.length >= 15)
-assert.equal(COMMAND_DEFINITIONS.length, 56)
+assert.equal(COMMAND_DEFINITIONS.length, 58)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 41)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 43)
+const preferences = COMMAND_DEFINITIONS.find((command) => command.id === 'app.settings')
+assert.equal(preferences.handler, 'settings')
+assert.equal(preferences.palette, true)
+assert.equal(preferences.electronAccelerator, true)
+assert.equal(i18nKeyCount(preferences.titleKey), 2)
+assert.equal(getCommandHandler('app.settings'), 'settings')
+assert.equal(shouldBlockForSettings('settings', 'settings'), false)
+const menuPreferences = (overrides, platform = 'win32') => {
+  const map = getEffectiveKeybindingMap(overrides, COMMAND_DEFINITIONS, platform)
+  const payload = normalizeMenuKeybindingPayload(buildElectronAcceleratorPayload(map))
+  assert.deepEqual(payload.ignoredCommandIds, [])
+  assert.ok(Object.hasOwn(payload.keybindings, 'app.settings'))
+  return menuAcceleratorFor(payload.keybindings, 'app.settings', defaultMenuAcceleratorFor('app.settings'))
+}
+assert.equal(menuPreferences({}), 'CmdOrCtrl+,')
+const changedSettings = setCommandKeybindings({}, 'app.settings', ['Mod+Alt+J'])
+assert.equal(menuPreferences(changedSettings.overrides), 'CmdOrCtrl+Alt+J')
+assert.equal(menuPreferences(setCommandKeybindings(changedSettings, 'app.settings', []).overrides), undefined)
+assert.equal(menuPreferences(resetCommandKeybindings(changedSettings, 'app.settings').overrides), 'CmdOrCtrl+,')
+assert.equal(menuPreferences({ 'app.settings': ['Mod+NotAKey'] }), 'CmdOrCtrl+,')
+for (const id of ['file.save', 'view.toggleSidebar', 'window.toggleVisibility']) {
+  const retained = { [id]: ['Ctrl+Comma'] }
+  for (const platform of ['win32', 'linux']) {
+    const map = getEffectiveKeybindingMap(retained, COMMAND_DEFINITIONS, platform)
+    assert.deepEqual(map[id], ['Ctrl+Comma'])
+    assert.deepEqual(map['app.settings'], [])
+    assert.equal(menuPreferences(retained, platform), undefined)
+    assert.deepEqual(findKeybindingConflicts(map, platform), [])
+  }
+  assert.equal(menuPreferences(retained, 'darwin'), 'CmdOrCtrl+,')
+  assert.equal(menuPreferences({ [id]: ['Meta+Comma'] }, 'darwin'), undefined)
+  assert.equal(menuPreferences({ ...retained, ...changedSettings.overrides }), 'CmdOrCtrl+Alt+J')
+  assert.equal(menuPreferences(resetCommandKeybindings({ overrides: retained }, id).overrides), 'CmdOrCtrl+,')
+}
+assert.equal(getConflictsForCommand('app.settings', ['Ctrl+S'], getEffectiveKeybindingMap(), 'win32')[0].commandId, 'file.save')
+const borrowed = { overrides: { 'file.save': [], 'app.settings': ['Mod+S'] } }
+assert.equal(menuPreferences(borrowed.overrides), 'CmdOrCtrl+S')
+const reclaimed = resetCommandKeybindings(borrowed, 'file.save')
+assert.equal(menuPreferences(reclaimed.overrides), undefined)
+assert.deepEqual(findKeybindingConflicts(getEffectiveKeybindingMap(reclaimed.overrides), 'win32'), [])
+assert.equal(menuPreferences(setCommandKeybindings(reclaimed, 'file.save', []).overrides), 'CmdOrCtrl+S')
+const imageCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'file.exportImage')
+assert.equal(imageCommand.handler, 'exportImage')
+assert.equal(imageCommand.palette, true)
+assert.equal(imageCommand.capability, 'htmlExport')
 // Full-screen reading/editing mode: renderer-only shortcut, in the palette.
 const immersiveCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'view.immersive')
 assert.ok(immersiveCommand)

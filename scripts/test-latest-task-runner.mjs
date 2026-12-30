@@ -35,6 +35,22 @@ assert.equal(runner.cancel('renderer-1'), true)
 assert.deepEqual(await third, { stale: true }, 'explicit cancellation resolves as stale')
 assert.equal(runner.cancel('missing'), false)
 
+// A child window can close while its replacement job is still waiting for
+// the previous Chromium job to finish. No key should remain after settlement.
+let release
+let started = 0
+const waiting = createLatestTaskRunner(() => new Promise((resolve) => {
+  started++
+  release = resolve
+}))
+const active = waiting.run('closing-renderer')
+const queued = waiting.run('closing-renderer')
+assert.equal(waiting.cancel('closing-renderer'), true)
+release()
+assert.deepEqual(await Promise.all([active, queued]), [{ stale: true }, { stale: true }])
+assert.equal(started, 1)
+assert.equal(waiting.cancel('closing-renderer'), false)
+
 const starts = []
 const finishes = []
 let asynchronousRunning = 0

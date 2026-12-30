@@ -34,6 +34,7 @@ export const LEGACY_COMMAND_ALIASES = {
   attachFile: 'file.attach',
   exportPdf: 'file.exportPdf',
   exportHtml: 'file.exportHtml',
+  exportImage: 'file.exportImage',
   exportPandocDocx: 'file.exportPandocDocx',
   exportPandocEpub: 'file.exportPandocEpub',
   exportPandocLatex: 'file.exportPandocLatex',
@@ -44,6 +45,7 @@ export const LEGACY_COMMAND_ALIASES = {
   closeTab: 'tab.close',
   nextTab: 'tab.next',
   previousTab: 'tab.previous',
+  settings: 'app.settings',
   palette: 'view.commandPalette',
   toggleSidebar: 'view.toggleSidebar',
   toggleImmersive: 'view.immersive',
@@ -186,6 +188,17 @@ export const COMMAND_DEFINITIONS = [
     capability: 'htmlExport',
     palette: true
   },
+  {
+    id: 'file.exportImage',
+    handler: 'exportImage',
+    titleKey: 'cmd.exportImage',
+    category: COMMAND_CATEGORIES.FILE,
+    context: COMMAND_CONTEXTS.DOCUMENT,
+    defaultKeybindings: [],
+    electronAccelerator: true,
+    capability: 'htmlExport',
+    palette: true
+  },
   ...[
     ['Docx', 'cmd.exportPandocDocx'],
     ['Epub', 'cmd.exportPandocEpub'],
@@ -232,6 +245,17 @@ export const COMMAND_DEFINITIONS = [
     category: COMMAND_CATEGORIES.VIEW,
     context: COMMAND_CONTEXTS.APP,
     defaultKeybindings: ['Ctrl+Shift+Tab']
+  },
+  {
+    id: 'app.settings',
+    handler: 'settings',
+    titleKey: 'cmd.settings',
+    fallbackTitle: 'Settings',
+    category: COMMAND_CATEGORIES.VIEW,
+    context: COMMAND_CONTEXTS.APP,
+    defaultKeybindings: ['Mod+Comma'],
+    electronAccelerator: true,
+    palette: true
   },
   {
     id: 'view.commandPalette',

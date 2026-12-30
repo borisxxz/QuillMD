@@ -43,7 +43,7 @@ export function buildHtmlToc(headings, options = {}) {
   return `<nav class="hm-html-toc"><h2>${escapeHtml(page.tocTitle)}</h2>${render(root.children)}</nav>`
 }
 
-export function buildHtmlDocument(source, options = {}) {
+export function buildHtmlDocument(source, options = {}, { offline = false } = {}) {
   const payload = typeof source === 'string' ? { html: source, headings: [], title: '' } : source || {}
   const page = normalizeHtmlOptions(options)
   const theme = THEMES[page.theme]
@@ -56,7 +56,8 @@ export function buildHtmlDocument(source, options = {}) {
     ? `<header class="hm-html-cover"><h1>${escapeHtml(title)}</h1></header>`
     : ''
   const toc = buildHtmlToc(payload.headings, page)
-  const csp = "default-src 'none'; img-src data: https: http:; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'"
+  const images = offline ? 'data:' : 'data: https: http:'
+  const csp = `default-src 'none'; img-src ${images}; style-src 'unsafe-inline'; font-src data:; base-uri 'none'; form-action 'none'; frame-src 'none'; object-src 'none'`
   const css = `
     :root{color-scheme:${page.theme === 'night' ? 'dark' : 'light'};--bg:${theme.bg};--page:${theme.page};--text:${theme.text};--muted:${theme.muted};--line:${theme.line};--soft:${theme.soft};--accent:${theme.accent};--code:${theme.code};--content-width:${maxWidth};--font-size:${page.fontSizePx}px;--line-height:${page.lineHeight}}
     *{box-sizing:border-box}html{scroll-behavior:smooth;background:var(--bg)}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Noto Sans SC","PingFang SC",sans-serif;font-size:var(--font-size);line-height:var(--line-height);letter-spacing:0}

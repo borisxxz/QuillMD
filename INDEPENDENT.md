@@ -8,12 +8,30 @@
 
 - 已适配 `9d19844` 的代码块自动换行、`ab895fb` 的工具提示及 `559e1ba` 的表格列对齐，保留自有 Word 导出和离线限制。
 - 已接入正文滚轮缩放、段落自动方向和文档方向声明、工作区内笔记链接和 HTML 导出中心的 PNG 分片保存。已参照 [HorseMD 的笔记链接跳转逻辑](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/components/editor-dom-content.js#L53-L80) 补齐跨文档标题定位，继续限制到工作区和已打开的 Markdown 文件。
-- 桌面界面缩放沿用 [54757fc](https://github.com/BND-1/horseMD/commit/54757fc) 的 80%–200% 档位、首屏加载和菜单键位，参考 [f746e75](https://github.com/BND-1/horseMD/commit/f746e75) 补偿文档字号、宽度与图片尺寸。QuillMD 另行适配纸张视图和图片拖动。设置仍在主窗口标签中，同源偏好变更只接收缩放值，离线开关由主进程管理。
+- 桌面界面缩放沿用 [54757fc](https://github.com/BND-1/horseMD/commit/54757fc) 的 80%–200% 档位、首屏加载和菜单键位，参考 [f746e75](https://github.com/BND-1/horseMD/commit/f746e75) 补偿文档字号、宽度与图片尺寸。QuillMD 另行适配纸张视图和图片拖动。编辑器与独立设置窗口共享界面缩放，隐藏导出窗口按导出参数排版。
 - 手动文字方向参考 [方向解析](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/text-direction.js#L54-L136)和[编辑器插件](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/components/editor-text-direction.js#L63-L109)。本项目通过桌面排版、右键菜单和移动端更多菜单操作。偏好保存在本机，Pandoc 仍使用原文。
 - 桌面外部主题参考 [主题枚举](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/theme-list.js)、[相对资源加载](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/theme-css.js)和[文档样式缩放](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/customThemes.js)。本项目实现本地导入、隔离存放、资源校验和受控移除。
-- 回归入口为 `npm run test:ui-layout`、`npm run test:text-direction`。桌面构建后可运行 `npm run test:ui-zoom-ui`、`npm run test:text-direction-ui`。独立设置窗口、独立图片导出窗口及多文档窗口仍待分别评估，现有隐藏导出窗口不参与编辑界面缩放。
+- 桌面设置参考 [窗口管理](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/windows.js)、[设置界面](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/SettingsWindowApp.jsx)、[共享偏好](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/hooks/useSharedPrefs.js)和[窗口通信](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/settings-window-channel.js)。本项目复用一个非模态设置窗口，以独立预加载脚本限制宿主接口。初始化失败会回退到主窗口标签，按住 Shift 点击齿轮也可直接使用原设置页。移动端保留原设置页。
+- 两个窗口共用同源 `localStorage`。偏好同步只处理约定字段，按改动合并设置和键位，保留原有设置格式。主题、语言另存 `quillmd.appearance.v1`，设置窗口无需加载文档会话。跨窗编辑同一项时以最后写入为准。离线状态由主进程通知，上传命令、云同步配置、清理历史与更新操作交由主窗口处理。
+- 设置的[命令定义](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/commands/command-definitions.js#L310-L319)与[原生菜单快捷键](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/menu-keybindings.js)沿用上游的 `app.settings`。旧配置中已占用同一组合键的命令优先，避免打开设置时触发另一个动作。
+- 图片导出沿用上游 [HTML 导出流程](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/hooks/useHtmlExport.js)、[预览界面](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/components/html-export/HtmlExportStudio.jsx)、[分片计划](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/shared/export/image-export-plan.js)和[截图流程](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/image-export.js)。独立预览窗口、专用预加载脚本、固定来源快照、本地图片读取范围和分片文件写入校验由本项目实现。原 HTML 导出中心仍可保存 PNG。
+- 目前只有一个文档主窗口。设置和图片预览均为辅助窗口，多文档窗口的会话归属、同一文件编辑冲突和关闭恢复仍待评估。
+- 回归入口为 `npm run test:ui-layout`、`npm run test:text-direction`。桌面构建后可运行 `npm run test:settings-window-ui`、`npm run test:image-preview-ui`、`npm run test:ui-zoom-ui`、`npm run test:text-direction-ui`。
 - 桌面大纲的反向引用是本地扩展。参照 [HorseMD 的文字节点处理及同名路径解析](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/wiki-links.js) 与[工作区范围](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/wiki-files.js)，仅在用户展开后查找，未启用工作区外的相邻目录扫描。键盘、焦点和触控尺寸参考 [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/c5bf3c9af7498dd38ffc0cf74b3c244208d42ea6)。通过 `npm run test:filesystem`、`npm run test:editor-input` 核对文件和链接解析，桌面构建后运行 `npm run test:wiki-ui` 验证跳转与原文保护。
-- 上游使用 Electron 45，本地基于 Electron 34。升级运行时、引入终端、账号或加密同步之前，需单独验证原生模块打包、权限、严格离线和已有云端数据兼容性。此次未合入这些功能。
+- 本轮保留 Electron 34、应用版本和原更新通道。终端、账号或加密同步仍需单独评估权限、严格离线和已有云端数据兼容性。
+
+### Electron 45 升级限制
+
+[Electron 45.8.3 的平台说明](https://github.com/electron/electron/blob/v45.8.3/README.md#platform-support)要求 macOS 13 Ventura 或更高版本。独立验证已在 Windows 上完成候选运行时的安装、构建与离线窗口启动。该结果只覆盖验证环境，尚未完成跨平台更新验收。
+
+QuillMD 0.0.6 的 [更新器](./src/main/updater.js)把架构与应用目录可写状态 `macWritable` 交给[更新包选择逻辑](./src/main/update-core.js)。它不会先检查 macOS 版本。旧客户端可能跳过中间版本，直接选择基于 Electron 45 的新包。在包中声明 `minimumSystemVersion` 或只在中间版本增加拦截，仍有可能让旧系统替换掉原本能运行的应用。
+
+升级前需要完成以下验证。
+
+1. 为仍支持旧系统的安装包与新运行时安装包分流，确保旧客户端按原有规则只能取得可用版本。覆盖从 0.0.6 跳过中间版本直接更新的路径。
+2. 在下载和替换前校验最低系统版本。无法确认兼容时拒绝安装，保留原应用并提供兼容版本入口。验证启动失败后的回退、用户数据和未保存文档恢复。
+3. 验证开发和构建环境。Electron 45.8.3 要求 Node.js 22.12.0 或更高版本。全新安装依赖后，桌面启动与 Windows 核心测试需要预先准备运行时，跳过的平台测试也要避免隐式下载。
+4. 分别在 macOS、Windows 和 Linux 验证原生模块、安装包、在线更新、严格离线和失败恢复。macOS 覆盖最低系统版本上下两侧、Intel 与 Apple Silicon，以及可写和只读应用目录。
 
 ## 独立仓库与发布关系
 

@@ -34,7 +34,7 @@ import {
 } from '../shared/export/image-export-plan.js'
 import { bitmapRowsToRgb, createPngEncoder } from './png-encoder.js'
 import { pathToFileURL } from 'node:url'
-import { constants } from 'node:fs'
+import { cleanupImageFiles, publishImageParts, writeImagePart } from './image-publication.js'
 
 const RESOURCE_WAIT_MS = 12000
 const FONT_WAIT_MS = 1500
@@ -144,7 +144,7 @@ const markerColour = (pixel, order) => {
  * Nothing is left behind on failure: the window, the temp folder and every
  * file of this job are removed — the images appear only once all are done.
  */
-export async function renderImageFiles({ html, options, scale, target, signal }) {
+export async function renderImageFiles({ html, options, scale, target, signal, onCommitted }) {
   const imageScale = normalizeImageScale(scale)
   const tempDir = join(app.getPath('temp'), `quillmd-image-export-${randomUUID()}`)
   const tempHtml = join(tempDir, 'index.html')
@@ -152,7 +152,6 @@ export async function renderImageFiles({ html, options, scale, target, signal })
   let win = null
   let encoder = null
   const parts = []
-  const finished = []
   let stop = null
   const stopped = new Promise((_resolve, reject) => { stop = reject })
   stopped.catch(() => {})
@@ -406,9 +405,7 @@ export async function renderImageFiles({ html, options, scale, target, signal })
           throw new ImageExportError('too-large', 'The images would be larger than 512 MB', { code: 'too-many-bytes', limit: MAX_IMAGE_TOTAL_BYTES })
         }
         const part = `${files[sliceIndex]}.${jobId}.quillmd-part`
-        const handle = await fs.open(part, 'wx')
-        parts.push(part)
-        try { await handle.writeFile(png) } finally { await handle.close() }
+        await writeImagePart(parts, part, png)
         sliceIndex += 1
         if (sliceIndex < slices.length) encoder = createPngEncoder({ width: deviceWidth, height: slices[sliceIndex].height, dpi: 96 * imageScale })
       }
@@ -416,11 +413,7 @@ export async function renderImageFiles({ html, options, scale, target, signal })
     if (sliceIndex !== slices.length) throw new ImageExportError('failed', `Only ${sliceIndex} of ${slices.length} images were drawn`)
 
     // Never replace an existing file, including collisions after the dialog.
-    for (let index = 0; index < parts.length; index += 1) {
-      if (signal?.aborted) throw new ImageExportError('canceled', 'Image export canceled')
-      await fs.copyFile(parts[index], files[index], constants.COPYFILE_EXCL)
-      finished.push(files[index])
-    }
+    await publishImageParts(parts, files, signal, onCommitted)
     return {
       files,
       dir,
@@ -435,19 +428,15 @@ export async function renderImageFiles({ html, options, scale, target, signal })
         pendingImages: Number(resources?.pendingImages || 0)
       }
     }
-  } catch (error) {
-    // A job that did not finish leaves nothing that looks finished.
-    for (const file of finished) await fs.rm(file, { force: true }).catch(() => {})
-    throw error
   } finally {
     signal?.removeEventListener('abort', abort)
     encoder?.abort()
-    for (const part of parts) await fs.rm(part, { force: true }).catch(() => {})
+    await cleanupImageFiles(parts)
     if (win && !win.isDestroyed()) {
       // Forget this page's zoom (kept per URL), then the window.
       try { win.webContents.setZoomFactor(1) } catch { /* destroyed */ }
       win.destroy()
     }
-    fs.rm(tempDir, { recursive: true, force: true }).catch(() => {})
+    await fs.rm(tempDir, { recursive: true, force: true }).catch(() => {})
   }
 }

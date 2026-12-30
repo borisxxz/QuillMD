@@ -22,7 +22,7 @@ export function registerThemeIpc({ dir, trusted, window, notify }) {
   ipcMain.handle('themes:import', async (event) => {
     if (!allowed(event)) return failure()
     try {
-      const choice = await dialog.showOpenDialog(window(), {
+      const choice = await dialog.showOpenDialog(window(event), {
         properties: ['openFile', 'dontAddToRecent', 'noResolveAliases'],
         filters: [{ name: 'CSS', extensions: ['css'] }]
       })
@@ -39,7 +39,7 @@ export function registerThemeIpc({ dir, trusted, window, notify }) {
     try {
       const zh = lang === 'zh'
       const removed = await store().remove(file, async (name) => {
-        const answer = await dialog.showMessageBox(window(), {
+        const answer = await dialog.showMessageBox(window(event), {
           type: 'question',
           message: zh ? `移除主题“${name}”？` : `Remove “${name}”?`,
           detail: zh ? '只移除 QuillMD 中的副本，原文件将保留。' : 'Only the QuillMD copy will be removed. The original file will be kept.',

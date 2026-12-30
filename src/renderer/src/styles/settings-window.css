@@ -1,0 +1,49 @@
+.app.settings-window {
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--text);
+}
+.settings-window-title {
+  height: var(--topbar-h);
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-left: 20px;
+  background: var(--bg-elevated);
+  border-bottom: 1px solid var(--border-soft);
+  -webkit-app-region: drag;
+}
+.settings-window-title h1 { margin: 0; font-size: 14px; font-weight: 600; }
+.is-mac .settings-window-title { padding-left: 84px; }
+.settings-window .settings-page { min-height: 0; }
+.settings-window .settings-typo-controls { width: 100%; }
+.settings-window .settings-typo-preview { display: none; }
+.settings-window .settings-nav-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.settings-window-notice {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  background: var(--popover-bg);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--surface-shadow);
+  pointer-events: none;
+}
+@media (max-width: 720px) {
+  .settings-window .settings-sections { overflow-wrap: anywhere; }
+  .settings-window .settings-row, .settings-window .hm-history-card-row,
+  .settings-window .hm-history-card-foot, .settings-window .settings-shortcut-row {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .settings-window .settings-system-theme { grid-template-columns: 1fr; }
+  .settings-window .settings-sections :is(input, select, textarea) { max-width: 100%; }
+}

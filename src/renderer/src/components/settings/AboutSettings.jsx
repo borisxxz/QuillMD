@@ -10,7 +10,11 @@ export default function AboutSettings({ t, offline = false }) {
       <div className="settings-row">
         <div className="settings-row-label">QuillMD {APP_VERSION && <span className="settings-version">{APP_VERSION}</span>}</div>
       </div>
-      <UpdateChecker t={t} offline={offline} />
+      {window.api.windowRole === 'settings' ? (
+        <button type="button" className="settings-link-btn" onClick={() => window.api.requestMain('about')}>
+          {t('settings.updateInMain')}
+        </button>
+      ) : <UpdateChecker t={t} offline={offline} />}
     </section>
   )
 }

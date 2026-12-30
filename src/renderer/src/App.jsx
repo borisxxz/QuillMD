@@ -13,7 +13,7 @@ import SaveFab from './components/SaveFab.jsx'
 import CommandPalette from './components/CommandPalette.jsx'
 import { Icon } from './components/icons.jsx'
 import { THEMES, DEFAULT_THEME, applyTheme, resolveThemeId } from './themes.js'
-import { I18nProvider, translate, DEFAULT_LANG } from './i18n.jsx'
+import { I18nProvider, translate } from './i18n.jsx'
 import Welcome from './components/Welcome.jsx'
 import SettingsView from './components/SettingsView.jsx'
 import ActivityBar from './components/shell/ActivityBar.jsx'
@@ -39,10 +39,10 @@ import HistoryDialog from './components/HistoryDialog.jsx'
 import DeletedFilesDialog from './components/DeletedFilesDialog.jsx'
 import { historySupported, openDeletedFiles, openFileHistory } from './lib/history-ui.js'
 import { stepUiZoom } from '../../shared/ui-zoom.js'
+import { useSharedPreferences } from './hooks/useSharedPreferences.js'
+import { usePreferencePreview } from './hooks/usePreferencePreview.js'
+import { useOfflinePreference } from './hooks/useOfflinePreference.js'
 import {
-  loadSettings,
-  saveSettings,
-  observeUiZoom,
   applyUiZoom,
   applyPageWidth,
   applyFontSize,
@@ -84,6 +84,7 @@ import { useSyncWorkspaces } from './hooks/useSyncWorkspaces.js'
 import { useAutoSync } from './hooks/useAutoSync.js'
 import { usePdfExport } from './hooks/usePdfExport.js'
 import { useHtmlExport } from './hooks/useHtmlExport.js'
+import { useImagePreview } from './hooks/useImagePreview.js'
 import { usePandocExport } from './hooks/usePandocExport.js'
 import { useKeybindings } from './hooks/useKeybindings.js'
 import { useSystemColorScheme } from './hooks/useSystemColorScheme.js'
@@ -131,13 +132,13 @@ export default function App() {
   const [paneWidth, setPaneWidth] = useState(
     Math.max(PANE_MIN, Math.min(PANE_MAX, session.paneWidth ?? PANE_DEFAULT))
   )
-  const [theme, setTheme] = useState(() => resolveThemeId(session.theme, DEFAULT_THEME))
+  const preferences = useSharedPreferences({ session })
+  const { theme, setTheme, customTheme, setCustomTheme, lang, setLang, settings, setSettings } = preferences
+  const { offlineMode, offlineStateSynced, updateSettings } = useOfflinePreference(preferences)
   const [footnoteDrawerOpen, setFootnoteDrawerOpen] = useState(false)
   // Active custom CSS theme (filename in userData/themes), or null. Overlays the
   // built-in base theme. `customThemes` is the list scanned from that folder.
-  const [customTheme, setCustomTheme] = useState(session.customTheme || null)
   const [customThemes, setCustomThemes] = useState([])
-  const [lang, setLang] = useState(session.lang || DEFAULT_LANG)
   const [recents, setRecents] = useState(session.recents || [])
   const [paletteOpen, setPaletteOpen] = useState(false)
   // "Home" shows the welcome/landing page while keeping open tabs mounted (so
@@ -167,12 +168,6 @@ export default function App() {
   // Mobile "save as": prompt for a filename before writing an untitled doc into
   // the local library (desktop uses the native save dialog instead).
   const [saveNameState, setSaveNameState] = useState(null)
-  // User preferences (page width, image-host command). Persisted separately from
-  // the session; see settings.js.
-  const [settings, setSettings] = useState(loadSettings)
-  // Main owns offline-mode persistence; this marks when its authoritative value
-  // has been merged into the renderer mirror (before that, do not push localStorage).
-  const [offlineStateSynced, setOfflineStateSynced] = useState(false)
   // Settings tabs are intentionally transient, but the user's current place in
   // the settings workspace should survive switching to a document and back.
   // This is UI-only state, so it must not be written into preferences/session.
@@ -191,7 +186,6 @@ export default function App() {
   const mobileReadOnly = isMobile && settings.mobileReadOnly
   const readingMode = !isMobile && settings.readingMode === true
   const readOnly = mobileReadOnly || readingMode
-  const offlineMode = settings.offlineMode === true
 
   const editorHostRef = useRef(null) // active rich editor's scroll container
   // Every mounted rich editor's scroll container, keyed by tab id. Split-view
@@ -438,13 +432,6 @@ export default function App() {
   }, [effectiveTheme])
 
   // ----------------------------- settings ---------------------------------
-  const previousSettings = useRef(null)
-  useEffect(() => {
-    if (!window.api?.capabilities?.uiZoom) return
-    return observeUiZoom((uiZoom) => {
-      setSettings((prev) => prev.uiZoom === uiZoom ? prev : { ...prev, uiZoom })
-    })
-  }, [])
   useEffect(() => {
     applyUiZoom(settings.uiZoom)
   }, [settings.uiZoom])
@@ -497,19 +484,10 @@ export default function App() {
   useEffect(() => {
     applyUserCss(settings.userCssSnippets)
   }, [settings.userCssSnippets])
-  useEffect(() => {
-    saveSettings(settings, previousSettings.current)
-    previousSettings.current = settings
-  }, [settings])
   // Local version history: main prunes by the retention the user picked.
   useEffect(() => {
     window.api.historyConfigure?.({ retentionDays: settings.historyRetentionDays })?.catch?.(() => {})
   }, [settings.historyRetentionDays])
-  // Merge a partial settings change (from the Settings modal).
-  const updateSettings = useCallback((partial) => {
-    setSettings((prev) => ({ ...prev, ...partial }))
-  }, [])
-
   useWheelFontSize({
     enabled: !isMobile,
     fontSize: settings.fontSize,
@@ -619,6 +597,11 @@ export default function App() {
     return await getPdfSourceForTab(id)
   }, [getPdfSourceForTab, waitForEditorApi])
 
+  const requestImageExport = useImagePreview({
+    tabsRef, getExportSourceForTab, waitForPdfSourceForTab, lang, tRef,
+    splitId, setActiveId, setFocusedPane, setHome, focusedTabRef
+  })
+
   const getMarkdownForTab = useCallback((id) => {
     const sourceElement = sourceTextareas.current[id]
     if (sourceElement) return getTextareaSourceValue(sourceElement)
@@ -678,6 +661,7 @@ export default function App() {
     commitMobileSave,
     exportPathToPdf,
     exportPathToHtml,
+    exportPathToImage,
     exportPathWithPandoc,
     openFolder,
     folderRoots,
@@ -712,6 +696,7 @@ export default function App() {
     setSaveNameState,
     requestPdfExport,
     requestHtmlExport,
+    requestImageExport,
     requestPandocExport,
     setSidebarOpen,
     initialFolderRoots: initialFolderRoots,
@@ -728,10 +713,34 @@ export default function App() {
   const syncAutoSave = !offlineMode && syncWorkspaces.supported && settings.syncAuto && syncWorkspaces.registered.some((entry) => entry.connectionId)
   const autoSave = useAutoSave({ tabs, delaySec: settings.autoSaveDelay || (syncAutoSave ? SYNC_AUTO_SAVE_DELAY : 0), saveTab, isMobile, tRef })
   autoSaveActiveRef.current = autoSave.active
-  const openSyncSettings = useCallback(() => {
-    setSettingsViewState((current) => ({ ...current, activeSection: 'sync' }))
+  const openSectionTab = useCallback((section) => {
+    if (section) setSettingsViewState((previous) => ({ ...previous, activeSection: section }))
     openSettingsTab()
   }, [openSettingsTab])
+  const settingsOpener = useRef(null)
+  const openSettings = useCallback(async (event, section) => {
+    if (event?.shiftKey || !window.api.capabilities?.settingsWindow) {
+      openSectionTab(section)
+      return
+    }
+    settingsOpener.current = event?.currentTarget || document.activeElement
+    try {
+      if (await window.api.openSettingsWindow({ section })) return
+    } catch { /* a failed child load must not make Settings inaccessible */ }
+    openSectionTab(section)
+  }, [openSectionTab])
+  const openSyncSettings = useCallback(() => openSectionTab('sync'), [openSectionTab])
+  useEffect(() => window.api.onOpenSettings?.(() => openSettings()), [openSettings])
+  useEffect(() => window.api.onSettingsMainAction?.((action) => {
+    if (action === 'deleted') openDeletedFiles()
+    else if (action === 'inspect') window.api.windowToggleDevTools?.()
+    else if (['sync', 'files', 'general', 'about'].includes(action)) openSectionTab(action)
+  }), [openSectionTab])
+  useEffect(() => window.api.onSettingsClosed?.(() => {
+    const target = settingsOpener.current
+    settingsOpener.current = null
+    if (document.activeElement === document.body && target?.isConnected) target.focus?.({ preventScroll: true })
+  }), [])
   const addDroppedFolder = useCallback((path) => {
     addFolder(path)
     // A dropped directory is a workspace action. Reveal the file tree even on
@@ -800,25 +809,6 @@ export default function App() {
     window.api.setShowHidden?.(settings.showHiddenFiles)
     if (folderRoots.length) bumpRefresh()
   }, [settings.showHiddenFiles, bumpRefresh, folderRoots])
-
-  // Offline mode: main's userData/offline-mode.json is authoritative. Merge it
-  // once at startup, then push only genuine UI changes back to main.
-  useEffect(() => {
-    let alive = true
-    window.api.getOfflineMode?.().then((value) => {
-      if (!alive) return
-      setSettings((prev) => (prev.offlineMode === value ? prev : { ...prev, offlineMode: value === true }))
-      setOfflineStateSynced(true)
-    }).catch(() => setOfflineStateSynced(true))
-    return () => { alive = false }
-  }, [])
-  useEffect(() => window.api.onOfflineChanged?.((value) => {
-    setSettings((prev) => (prev.offlineMode === value ? prev : { ...prev, offlineMode: value === true }))
-  }) ?? undefined, [])
-  useEffect(() => {
-    if (!offlineStateSynced) return
-    window.api.setOfflineMode?.(offlineMode)
-  }, [offlineStateSynced, offlineMode])
 
   // Keep main's close-to-tray behavior in sync with the persisted preference
   // (opt-in: both sides default to off, so this only pushes explicit choices).
@@ -1153,6 +1143,9 @@ export default function App() {
   // page surfaces that instead of failing silently.
   const [globalShortcutStatus, setGlobalShortcutStatus] = useState(null)
   useEffect(() => {
+    window.api.publishSettingsStatus?.({ syncAutoSave, globalShortcutStatus })
+  }, [syncAutoSave, globalShortcutStatus])
+  useEffect(() => {
     window.api
       .setGlobalShortcuts?.(buildGlobalAcceleratorPayload(effectiveKeybindings))
       .then((res) => {
@@ -1162,6 +1155,7 @@ export default function App() {
   }, [effectiveKeybindings])
   handlers.current = createMenuHandlers({
     pickEditableId,
+    openSettings,
     activeId,
     setHome,
     isMobile,
@@ -1208,6 +1202,7 @@ export default function App() {
     review,
     requestPdfExport,
     requestHtmlExport,
+    requestImageExport,
     requestPandocExport
   })
 
@@ -1352,6 +1347,7 @@ export default function App() {
   // temporarily apply it so the preview + editor react live — no click needed.
   // Cleared on leave/close; pick writes to settings (the persistent value).
   const [hoverFont, setHoverFont] = useState({})
+  usePreferencePreview({ settings, setHoverFont })
   const fwStack = writeFontStack(
     hoverFont.latin ?? settings.fontWriteLatin,
     hoverFont.write ?? settings.fontWrite
@@ -1377,7 +1373,7 @@ export default function App() {
         onFiles={() => handlers.current.toggleFiles()}
         onOutline={() => handlers.current.toggleOutline()}
         onSearch={() => handlers.current.globalSearch()}
-        onSettings={openSettingsTab}
+        onSettings={openSettings}
         onToggleSidebar={() => setSidebarOpen((v) => !v)}
       />
 
@@ -1408,6 +1404,7 @@ export default function App() {
         onDelete={deleteTabFile}
         onExportPdf={exportPathToPdf}
         onExportHtml={exportPathToHtml}
+        onExportImage={exportPathToImage}
         onExportPandoc={exportPathWithPandoc}
         onShowHistory={historySupported() ? openFileHistory : undefined}
         onReorder={reorderTabs}
@@ -1448,6 +1445,7 @@ export default function App() {
                 onOpenRight={openFileRight}
                 onExportPdf={exportPathToPdf}
                 onExportHtml={exportPathToHtml}
+                onExportImage={exportPathToImage}
                 onExportPandoc={exportPathWithPandoc}
                 onShowHistory={historySupported() ? openFileHistory : undefined}
                 refreshNonce={refreshNonce}
@@ -1793,7 +1791,7 @@ export default function App() {
           }
           window.api.shareFile?.(activeTab.path)
         }}
-        onSettings={openSettingsTab}
+        onSettings={openSettings}
         sync={syncWorkspaces}
         autoSync={autoSync}
         syncAuto={settings.syncAuto}

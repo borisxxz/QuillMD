@@ -18,6 +18,7 @@ export default function SidebarContextMenu({
   onDuplicate,
   onExportPdf,
   onExportHtml,
+  onExportImage,
   onExportPandoc,
   onShowHistory,
   onDelete,
@@ -125,6 +126,7 @@ export default function SidebarContextMenu({
           onClose={onClose}
           onExportPdf={onExportPdf ? () => onExportPdf(node.path) : undefined}
           onExportHtml={onExportHtml ? () => onExportHtml(node.path) : undefined}
+          onExportImage={onExportImage ? () => onExportImage(node.path) : undefined}
           onExportPandoc={onExportPandoc ? (format) => onExportPandoc(node.path, format) : undefined}
         />
       )}

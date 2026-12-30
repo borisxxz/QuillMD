@@ -81,7 +81,16 @@ export default function SettingsView({
         {active === 'files' && (
           <FilesSettings settings={settings} onUpdateSettings={onUpdateSettings} t={t} />
         )}
-        {active === 'sync' && cloudSync && (
+        {active === 'sync' && window.api.windowRole === 'settings' && (
+          <section className="settings-block" data-settings-group="workspace-sync">
+            <h2 className="settings-block-title">{t('settings.sync')}</h2>
+            <p className="settings-block-desc">{t('settings.syncInMain')}</p>
+            <button type="button" className="settings-link-btn" onClick={() => window.api.requestMain('sync')}>
+              {t('settings.openInMain')}
+            </button>
+          </section>
+        )}
+        {active === 'sync' && cloudSync && window.api.windowRole !== 'settings' && (
           <SyncSettings
             folderRoots={folderRoots}
             registered={syncWorkspaces?.registered}

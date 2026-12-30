@@ -18,9 +18,9 @@ export function createLatestTaskRunner(worker) {
       // Aborting a BrowserWindow print is asynchronous. Wait for the previous
       // worker's finally block before starting its replacement so Chromium
       // never receives overlapping printToPDF jobs for the same renderer.
-      if (previous?.settled) await previous.settled.catch(() => {})
-      if (controller.signal.aborted || active.get(key) !== task) return { stale: true }
       try {
+        if (previous?.settled) await previous.settled.catch(() => {})
+        if (controller.signal.aborted || active.get(key) !== task) return { stale: true }
         const value = await worker(payload, controller.signal)
         if (active.get(key) !== task || controller.signal.aborted) return { stale: true }
         return { stale: false, value }

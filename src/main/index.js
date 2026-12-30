@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os'
 import { canGrantLocalFonts, createLocalFontGrant, getAllowedExternalUrl, isAllowedLocalFilePath, sanitizeUploadFilename } from './security.js'
 import { registerDocumentIpc } from './documents.js'
 import { createUiZoom } from './ui-zoom.js'
+import { registerSettingsWindow } from './settings-window.js'
 import { registerFileSystemIpc } from './filesystem.js'
 import { registerSyncWorkspaceIpc } from './sync-workspaces.js'
 import { registerSyncServiceIpc, SyncService } from './sync-service.js'
@@ -375,6 +376,30 @@ function sendToRenderer(channel, payload) {
   }
 }
 
+const isTrustedMainSender = (event) =>
+  Boolean(mainWindow && !mainWindow.isDestroyed() && event?.sender?.id === mainWindow.webContents.id)
+const settingsWindow = registerSettingsWindow({
+  ipcMain, BrowserWindow,
+  getMainWindow: () => mainWindow,
+  isMainSender: isTrustedMainSender,
+  focusMainWindow, sendToMain: sendToRenderer,
+  background: backgroundTestMode,
+  legacy: backgroundTestMode && process.argv.includes('--quill-settings-tab'),
+  preload: join(__dirname, '../preload/settings.cjs'),
+  load(win, query) {
+    if (!process.env.ELECTRON_RENDERER_URL) return win.loadFile(join(__dirname, '../renderer/index.html'), { query })
+    const url = new URL(process.env.ELECTRON_RENDERER_URL)
+    for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
+    return win.loadURL(url.href)
+  }
+})
+const isPreferenceSender = (event) =>
+  settingsWindow.trusted(event) || (isTrustedMainSender(event) && event.senderFrame === event.sender.mainFrame)
+const sendToPreferenceWindows = (channel, value) => {
+  sendToRenderer(channel, value)
+  settingsWindow.send(channel, value)
+}
+
 async function openExternalUrl(url) {
   if (isOffline()) {
     return { ok: false, offline: true, error: '离线模式已开启，已阻止打开外部链接。' }
@@ -465,6 +490,7 @@ function createWindow() {
   }
 
   mainWindow.on('closed', () => {
+    settingsWindow.close()
     mainWindow = null
     rendererReady = false
   })
@@ -496,7 +522,7 @@ app.whenReady().then(() => {
     canGrantLocalFonts({
       permission,
       webContentsId: webContents?.id,
-      trustedWebContentsId: mainWindow?.webContents.id,
+      trustedWebContentsId: settingsWindow.owns(webContents) ? webContents.id : mainWindow?.webContents.id,
       requestingUrl,
       currentUrl: webContents?.getURL() || '',
       devRendererUrl: process.env.ELECTRON_RENDERER_URL,
@@ -535,7 +561,7 @@ app.whenReady().then(() => {
 })
 
 ipcMain.handle('permissions:allowLocalFonts', (event) => {
-  if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return false
+  if (!isPreferenceSender(event)) return false
   localFontGrant = createLocalFontGrant(event.sender.id)
   return true
 })
@@ -563,6 +589,7 @@ app.on('window-all-closed', () => {
 // ----------------------------- IPC: file system -----------------------------
 
 registerDocumentIpc(ipcMain, {
+  isPreferenceSender,
   getMainWindow: () => mainWindow,
   getUserDataPath: () => app.getPath('userData'),
   markdownExtensions: MD_EXTS,
@@ -609,15 +636,15 @@ registerSyncServiceIpc(ipcMain, {
 registerWatcherIpc(ipcMain, { sendToRenderer, markdownExtensions: MD_EXTS })
 
 ipcMain.handle('shell:openExternal', async (event, url) => {
-  if (!mainWindow || event.sender.id !== mainWindow.webContents.id) {
+  if (!isPreferenceSender(event)) {
     return { ok: false, error: 'Untrusted renderer.' }
   }
   return openExternalUrl(url)
 })
-const isTrustedMainSender = (event) =>
-  Boolean(mainWindow && !mainWindow.isDestroyed() && event?.sender?.id === mainWindow.webContents.id)
-
-const zoomMenu = createUiZoom({ ipcMain, isTrustedSender: isTrustedMainSender, getMainWindow: () => mainWindow })
+const zoomMenu = createUiZoom({
+  ipcMain, isTrustedSender: isPreferenceSender, getMainWindow: () => mainWindow,
+  getSettingsWindow: settingsWindow.current
+})
 
 ipcMain.handle('shell:openFileUrl', async (event, url) => {
   if (!isTrustedMainSender(event)) {
@@ -649,9 +676,9 @@ ipcMain.handle('clipboard:writeText', (event, text) => {
 // ----------------------------- custom themes -------------------------------
 registerThemeIpc({
   dir: () => join(app.getPath('userData'), 'themes'),
-  trusted: isTrustedMainSender,
-  window: () => mainWindow,
-  notify: sendToRenderer
+  trusted: isPreferenceSender,
+  window: (event) => settingsWindow.trusted(event) ? settingsWindow.current() : mainWindow,
+  notify: sendToPreferenceWindows
 })
 
 // ----------------------------- image host upload ---------------------------
@@ -1077,11 +1104,11 @@ const updater = registerUpdater({
 // Offline mode IPC. The main-process JSON file is authoritative; the renderer's
 // localStorage value is a mirror for immediate UI rendering.
 ipcMain.handle('offline:get', (event) => {
-  if (!mainWindow || event.sender.id !== mainWindow.webContents.id) return false
+  if (!isPreferenceSender(event)) return true
   return isOffline()
 })
 ipcMain.handle('offline:set', (event, value) => {
-  if (!mainWindow || event.sender.id !== mainWindow.webContents.id) {
+  if (!isPreferenceSender(event) || typeof value !== 'boolean') {
     return { ok: false, offline: isOffline() }
   }
   const next = setOfflineMode(value)
@@ -1093,7 +1120,7 @@ ipcMain.handle('offline:set', (event, value) => {
     updater.cancelDownload()
     session.defaultSession.closeAllConnections().catch(() => {})
   }
-  sendToRenderer('offline:changed', next)
+  sendToPreferenceWindows('offline:changed', next)
   return { ok: true, offline: next }
 })
 
@@ -1111,7 +1138,14 @@ ipcMain.handle('menu:getSnapshot', async () => getMenuSnapshot())
 
 // Menu actions are forwarded to renderer as commands.
 function menuCmd(cmd) {
-  return () => sendToRenderer('menu', cmd)
+  return (_item, focused) => {
+    const target = focused || BrowserWindow.getFocusedWindow()
+    if (target && target !== mainWindow) {
+      if (cmd === 'closeTab' && target === settingsWindow.current()) target.close()
+      return
+    }
+    sendToRenderer('menu', cmd)
+  }
 }
 
 let menuKeybindings = {}
@@ -1151,6 +1185,7 @@ function buildMenu() {
         { label: 'Save As…', accelerator: menuAccelerator('file.saveAs'), click: menuCmd('saveAs') },
         { label: 'Export as PDF…', accelerator: menuAccelerator('file.exportPdf'), click: menuCmd('exportPdf') },
         { label: 'Export as HTML…', accelerator: menuAccelerator('file.exportHtml'), click: menuCmd('exportHtml') },
+        { label: 'Export as Image…', accelerator: menuAccelerator('file.exportImage'), click: menuCmd('exportImage') },
         {
           label: 'Export via Pandoc',
           submenu: [
@@ -1165,6 +1200,14 @@ function buildMenu() {
         },
         { type: 'separator' },
         { label: 'Close Tab', accelerator: menuAccelerator('tab.close'), click: menuCmd('closeTab') },
+        {
+          id: 'app.settings', label: 'Settings…', accelerator: menuAccelerator('app.settings'),
+          click: (_item, focused) => {
+            if (!focused || focused === mainWindow || focused === settingsWindow.current()) {
+              sendToRenderer('settings:open')
+            }
+          }
+        },
         // macOS: give "Close Window" Shift+Cmd+W so it doesn't fight Close Tab
         // for Cmd+W (role 'close' otherwise defaults to Cmd+W). Windows: Quit.
         isMac ? { role: 'close', accelerator: 'Shift+CmdOrCtrl+W' } : { role: 'quit' }

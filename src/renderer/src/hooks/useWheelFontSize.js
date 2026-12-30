@@ -45,7 +45,20 @@ export function useWheelFontSize({ enabled, fontSize, onCommit, isMac }) {
         held.Meta = event.metaKey
       }
     }
-    const release = () => { held.Control = false; held.Meta = false; travel = 0 }
+    const commit = () => {
+      clearTimeout(commitTimer)
+      const size = live
+      live = null
+      if (size != null) commitRef.current?.(size)
+    }
+    const release = () => {
+      held.Control = false
+      held.Meta = false
+      travel = 0
+      // Finish the local gesture before the settings window can choose a
+      // different font size. Its choice must not be undone by our timer.
+      commit()
+    }
 
     const showBadge = (size, area) => {
       if (!badge) {
@@ -102,11 +115,7 @@ export function useWheelFontSize({ enabled, fontSize, onCommit, isMac }) {
         scroller.scrollTop = Math.max(0, ratio * scroller.scrollHeight - before.y)
       }
       clearTimeout(commitTimer)
-      commitTimer = setTimeout(() => {
-        const size = live
-        live = null
-        if (size != null) commitRef.current?.(size)
-      }, 300)
+      commitTimer = setTimeout(commit, 300)
     }
 
     window.addEventListener('keydown', onKey, true)
@@ -119,8 +128,7 @@ export function useWheelFontSize({ enabled, fontSize, onCommit, isMac }) {
       window.removeEventListener('blur', release)
       window.removeEventListener('wheel', onWheel)
       clearTimeout(badgeTimer)
-      if (live != null) commitRef.current?.(live)
-      clearTimeout(commitTimer)
+      commit()
       badge?.remove()
     }
   }, [enabled, isMac])

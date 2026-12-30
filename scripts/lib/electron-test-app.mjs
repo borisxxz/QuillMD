@@ -35,6 +35,9 @@ export async function launchBuiltElectron({
   executable = electronPath,
   entrypoint = INSTALLED_APP ? null : 'out/main/index.cjs',
   background = true,
+  // Older tests exercise the still-supported settings tab. Opt into the
+  // normal desktop window for cross-window tests.
+  settingsWindow = false,
   // Every test launch records the input trace (user rule): a failure must be
   // diagnosable from horsemd-input-trace-<pid>.jsonl in the user temp dir.
   inputTrace = process.env.HORSEMD_TEST_TRACE !== '0',
@@ -47,6 +50,7 @@ export async function launchBuiltElectron({
     `--remote-debugging-port=${port}`,
     ...(entrypoint ? [entrypoint] : []),
     ...(background ? ['--horsemd-test-background'] : []),
+    ...(background && !settingsWindow ? ['--quill-settings-tab'] : []),
     ...appArgs,
     ...(inputTrace && !appArgs.includes('--horsemd-input-trace') ? ['--horsemd-input-trace'] : [])
   ], {

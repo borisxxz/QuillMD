@@ -1,5 +1,6 @@
 import { COMMAND_DEFINITIONS, resolveCommandId } from './command-definitions.js'
 import { normalizeKeybindings } from './keybinding-normalize.js'
+import { getConflictsForCommand } from './keybinding-conflicts.js'
 import { isAlwaysReservedKeybinding } from './keybinding-reserved.js'
 
 export const KEYBINDINGS_KEY = 'horsemd.keybindings.v1'
@@ -26,36 +27,43 @@ export function normalizeKeybindingOverrides(overrides, commands = COMMAND_DEFIN
   return out
 }
 
-export function getEffectiveKeybindingMap(overrides = {}, commands = COMMAND_DEFINITIONS) {
-  const defaults = getDefaultKeybindingMap(commands)
-  const normalized = normalizeKeybindingOverrides(overrides, commands)
-  return {
-    ...defaults,
-    ...normalized
+export function getEffectiveKeybindingMap(
+  overrides = {}, commands = COMMAND_DEFINITIONS, platform = globalThis.window?.api?.platform || 'darwin'
+) {
+  const map = { ...getDefaultKeybindingMap(commands), ...normalizeKeybindingOverrides(overrides, commands) }
+  // Earlier versions let any other command take Ctrl/Cmd+Comma. Leave those
+  // overrides intact. Resetting another command can also reclaim its default
+  // key from Settings. Once the shortcut is free, reactivate it automatically.
+  if (map['app.settings']?.length) {
+    map['app.settings'] = map['app.settings'].filter((key) =>
+      !getConflictsForCommand('app.settings', [key], map, platform).length)
   }
+  return map
 }
 
-export function loadKeybindingState(storage = globalThis.localStorage) {
+export function loadKeybindingState(storage, fallback) {
   try {
-    const raw = JSON.parse(storage.getItem(KEYBINDINGS_KEY) || '{}')
+    const raw = JSON.parse((storage || globalThis.localStorage).getItem(KEYBINDINGS_KEY) || '{}')
     return {
       version: KEYBINDINGS_VERSION,
       overrides: normalizeKeybindingOverrides(raw.overrides)
     }
   } catch {
-    return { version: KEYBINDINGS_VERSION, overrides: {} }
+    return fallback || resetAllKeybindings()
   }
 }
 
-export function saveKeybindingState(state, storage = globalThis.localStorage) {
+export function saveKeybindingState(state, storage, onUnavailable) {
   const payload = {
     version: KEYBINDINGS_VERSION,
     overrides: normalizeKeybindingOverrides(state?.overrides)
   }
   try {
-    storage.setItem(KEYBINDINGS_KEY, JSON.stringify(payload))
+    const target = storage || globalThis.localStorage
+    const value = JSON.stringify(payload)
+    if (target.getItem?.(KEYBINDINGS_KEY) !== value) target.setItem(KEYBINDINGS_KEY, value)
   } catch {
-    /* localStorage quota or private mode failure: skip */
+    onUnavailable?.()
   }
   return payload
 }
@@ -81,4 +89,67 @@ export function resetCommandKeybindings(state, commandId) {
 
 export function resetAllKeybindings() {
   return { version: KEYBINDINGS_VERSION, overrides: {} }
+}
+
+// A recorder can be open while the other window changes a different command.
+// Rebase each action on the current record, including an explicit reset to {}.
+export function createKeybindingPreferences(host) {
+  let storage
+  try { storage = host.localStorage } catch { /* private mode */ }
+  let state = storage ? loadKeybindingState(storage) : resetAllKeybindings()
+  const listeners = new Set()
+  // At most one pending edit per command. A failed save must not unsubscribe
+  // the window or mask unrelated commands updated by the other renderer.
+  const pending = new Map()
+  function latest() {
+    let current = storage ? loadKeybindingState(storage, state) : state
+    for (const [id, bindings] of pending) {
+      current = bindings === null
+        ? resetCommandKeybindings(current, id)
+        : setCommandKeybindings(current, id, bindings)
+    }
+    return current
+  }
+  function publish(next) {
+    if (JSON.stringify(state.overrides) === JSON.stringify(next.overrides)) return
+    state = next
+    for (const listener of listeners) listener()
+  }
+  function onStorage(event) {
+    if (!storage || event.storageArea !== storage) return
+    if (event.key === KEYBINDINGS_KEY || event.key === null) publish(latest())
+  }
+  function persist() {
+    const next = latest()
+    let failed = false
+    if (storage) saveKeybindingState(next, storage, () => { failed = true })
+    if (!failed) pending.clear()
+    publish(next)
+  }
+  return {
+    getSnapshot: () => state,
+    subscribe(listener) {
+      listeners.add(listener)
+      if (listeners.size === 1) {
+        host.addEventListener('storage', onStorage)
+        if (storage) publish(latest())
+      }
+      return () => {
+        listeners.delete(listener)
+        if (!listeners.size) host.removeEventListener('storage', onStorage)
+      }
+    },
+    setKeybindings(id, bindings) {
+      pending.set(id, normalizeKeybindings(bindings))
+      persist()
+    },
+    resetCommand(id) {
+      pending.set(id, null)
+      persist()
+    },
+    resetAll() {
+      for (const id of Object.keys(latest().overrides)) pending.set(id, null)
+      persist()
+    }
+  }
 }

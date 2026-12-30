@@ -1,7 +1,6 @@
 import { installPlatformBridge } from './platform' // install window.api bridge (Capacitor on mobile) before App renders
 import React from 'react'
 import { createRoot } from 'react-dom/client'
-import App from './App.jsx'
 // Keep the vendor CSS before QuillMD overrides in both dev and production.
 // Editor.jsx is lazy-loaded: importing these there let frame/reset/table CSS
 // arrive AFTER app.css and revert heading fonts, weights and sizing. Only CSS
@@ -21,9 +20,14 @@ installPlatformBridge()
   .catch(() => {
     /* a failed mobile bridge still renders — features degrade, the shell lives */
   })
-  .then(() => {
+  .then(async () => {
     if (window.api?.capabilities?.uiZoom && Number.isFinite(window.api.uiZoomAtStart)) {
       document.documentElement.style.setProperty('--hm-ui-zoom', String(window.api.uiZoomAtStart / 100))
     }
-    createRoot(document.getElementById('root')).render(<App />)
+    // Trust the bridge role, never query parameters alone. A settings window
+    // does not mount document, session, watcher or auto-update hooks.
+    const { default: Root } = window.api?.windowRole === 'settings'
+      ? await import('./SettingsWindowApp.jsx')
+      : await import('./App.jsx')
+    createRoot(document.getElementById('root')).render(<Root />)
   })
