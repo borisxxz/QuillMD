@@ -1,7 +1,8 @@
 import { app, dialog, net, shell } from 'electron'
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'
-import { dirname, extname, join } from 'node:path'
+import { renderImageFiles } from './image-export.js'
+import { basename, dirname, extname, join } from 'node:path'
 import { buildHtmlDocument } from './html-document.js'
 import { stagePdfImages } from './pdf-images.js'
 import { offlineFetch } from './offline.js'
@@ -31,6 +32,7 @@ const embedStagedImages = async (source, directory) => {
 
 export function createHtmlExportService({ getMainWindow }) {
   const previews = new Map()
+  const exporting = new Map()
   const trackedSenders = new WeakSet()
 
   const trackSender = (sender) => {
@@ -38,6 +40,7 @@ export function createHtmlExportService({ getMainWindow }) {
     trackedSenders.add(sender)
     const senderId = sender.id
     sender.once('destroyed', () => {
+      exporting.get(senderId)?.abort()
       previews.delete(senderId)
       tasks.cancel(senderId)
     })
@@ -78,15 +81,46 @@ export function createHtmlExportService({ getMainWindow }) {
     previews.set(event.sender.id, {
       token,
       html: result.value.html,
+      options,
       defaultName: String(defaultName || 'Untitled.html'),
       sourcePath: typeof sourcePath === 'string' ? sourcePath : ''
     })
     return { ok: true, token, html: result.value.html, warnings: result.value.warnings }
   }
 
-  const savePreview = async (event, { token } = {}) => {
+  const saveImage = async (senderId, preview, scale) => {
+    if (exporting.has(senderId)) return { error: 'PNG export already running' }
+    const controller = new AbortController()
+    exporting.set(senderId, controller)
+    try {
+      const startDir = await getSaveDirFor(preview.sourcePath)
+      const name = basename(preview.defaultName).replace(/\.html?$/i, '') + '.png'
+      const result = await dialog.showSaveDialog(getMainWindow(), {
+        defaultPath: startDir ? join(startDir, name) : name,
+        filters: [{ name: 'PNG', extensions: ['png'] }]
+      })
+      if (result.canceled || !result.filePath || controller.signal.aborted) return { canceled: true }
+      if (extname(result.filePath).toLowerCase() !== '.png') return { error: 'Choose a .png filename' }
+      const { files } = await renderImageFiles({
+        html: preview.html, options: preview.options, scale, target: result.filePath, signal: controller.signal
+      })
+      await recordSaveDir(preview.sourcePath, dirname(result.filePath)).catch(() => {})
+      if (files.length > 1) shell.showItemInFolder(files[0])
+      return { path: files[0] }
+    } catch (error) {
+      return { error: error.code === 'EEXIST' ? 'PNG exists. Choose a new filename.' : error.message }
+    } finally {
+      exporting.delete(senderId)
+    }
+  }
+
+  const savePreview = async (event, { token, pngScale } = {}) => {
     const preview = previews.get(event.sender.id)
     if (!preview || preview.token !== token) return { ok: false, error: 'HTML preview expired' }
+    if (pngScale !== undefined) {
+      if (![1, 2, 3].includes(pngScale)) return { error: 'Invalid PNG scale' }
+      return saveImage(event.sender.id, preview, pngScale)
+    }
     const fileName = preview.defaultName || 'Untitled.html'
     // Per-file: default to this document's own folder, or the folder it was
     // last saved to. Other files keep their own defaults.

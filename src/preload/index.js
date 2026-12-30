@@ -27,6 +27,7 @@ const api = {
     ipcRenderer.invoke('html:preview', { source, defaultName, options, sourcePath }),
   saveHTMLPreview: (token, defaultName) =>
     ipcRenderer.invoke('html:savePreview', { token, defaultName }),
+  savePNGPreview: (token, pngScale) => ipcRenderer.invoke('html:savePreview', { token, pngScale }),
   disposeHTMLPreview: (token) => ipcRenderer.invoke('html:disposePreview', token),
   detectPandoc: () => ipcRenderer.invoke('pandoc:detect'),
   selectPandocExecutable: () => ipcRenderer.invoke('pandoc:selectExecutable'),

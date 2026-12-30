@@ -8,6 +8,7 @@ import '../pdf-export/pdf-export.css'
 import './html-export.css'
 
 export default function HtmlExportStudio({ request, saving, saveError, onCancel, onSave, t }) {
+  const [scale, setScale] = useState(2)
   const [options, setOptions] = useState(() => createHtmlOptions(t('html.tocTitle')))
   const normalized = useMemo(() => normalizeHtmlOptions(options), [options])
   const preview = useHtmlPreview({ request, options: normalized })
@@ -34,6 +35,12 @@ export default function HtmlExportStudio({ request, saving, saveError, onCancel,
       <footer className="hm-pdf-studio-footer">
         <div className="hm-pdf-export-message" role={saveError ? 'alert' : 'status'}>{saveError ? t('html.error', { msg: saveError }) : t('html.previewHint')}</div>
         <button type="button" disabled={saving} onClick={onCancel}>{t('edit.cancel')}</button>
+        {window.api.savePNGPreview && <>
+          <select aria-label={t('html.pngScale')} disabled={saving} value={scale} onChange={(e) => setScale(Number(e.target.value))}>
+            {[1, 2, 3].map((value) => <option key={value} value={value}>{value}×</option>)}
+          </select>
+          <button type="button" className="hm-save-png" disabled={!canSave} onClick={() => onSave(preview.token, scale)}>{t('html.png')}</button>
+        </>}
         <button type="button" className="primary" disabled={!canSave} onClick={() => onSave(preview.token)}>{saving ? t('html.saving') : t('html.export')}</button>
       </footer>
     </div>

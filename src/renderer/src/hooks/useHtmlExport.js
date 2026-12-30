@@ -19,7 +19,7 @@ export function useHtmlExport({ tRef }) {
     setHtmlExportState(null)
   }, [])
 
-  const saveHtmlExport = useCallback(async (token) => {
+  const saveHtmlExport = useCallback(async (token, pngScale) => {
     if (!token || savingRef.current || !stateRef.current) return false
     const request = stateRef.current
     savingRef.current = true
@@ -27,7 +27,9 @@ export function useHtmlExport({ tRef }) {
     stateRef.current = saving
     setHtmlExportState(saving)
     try {
-      const result = await window.api.saveHTMLPreview(token, request.defaultName)
+      const result = pngScale
+        ? await window.api.savePNGPreview(token, pngScale)
+        : await window.api.saveHTMLPreview(token, request.defaultName)
       savingRef.current = false
       if (result?.canceled) {
         const idle = { ...request, status: 'idle', error: null }

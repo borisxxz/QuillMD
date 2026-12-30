@@ -7,6 +7,7 @@
 // - HTML block math was left-aligned → display: block math, centred.
 // Through the real UI: right-click the tab → 导出 → PDF / 网页; the HTML
 // file is the one saved (save dialog answered via the inspector).
+import { decodePng } from './lib/png-decode.mjs'
 import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 import { join } from 'node:path'
@@ -116,6 +117,22 @@ try {
   assert.match(html, /math\[display="block"\]\{display:block;display:block math;text-align:center/, 'HTML block math is centred')
   assert.match(html, /<math[^>]*display="block"/, 'block math exported as MathML')
 
+
+  await openExport('网页')
+  await waitFor(`Boolean(document.querySelector('.hm-html-studio .hm-save-png:not(:disabled)'))`, 'PNG preview')
+  await evaluate(`document.querySelector('.hm-save-png').click()`)
+  await waitFor(`!document.querySelector('.hm-html-studio') || document.querySelector('.hm-html-studio [role=alert]')`, 'PNG saved', 120000)
+  assert.equal(await evaluate(`document.querySelector('.hm-html-studio [role=alert]')?.textContent || ''`), '')
+  const png = await fs.readFile(join(root, 'fidelity.png'))
+  const { width, height, pixels } = decodePng(png)
+  assert.ok(width > 1200 && height > 600 && pixels.some((v) => v < 128), '2x PNG with content')
+  await openExport('网页')
+  await waitFor(`Boolean(document.querySelector('.hm-html-studio .hm-save-png:not(:disabled)'))`, 'repeat PNG preview')
+  await evaluate(`document.querySelector('.hm-save-png').click()`)
+  await waitFor(`document.querySelector('.hm-html-studio [role=alert]')?.textContent.includes('PNG exists')`, 'existing PNG preserved', 120000)
+  assert.deepEqual(await fs.readFile(join(root, 'fidelity.png')), png)
+  assert.ok(!(await fs.readdir(root)).some((name) => name.endsWith('.quillmd-part')))
+  console.log('PASS PNG content, 2x scale, duplicate protection and temporary file cleanup')
   console.log('PASS export fidelity UI: PDF / HTML keep image captions as <figcaption> (no input box), code one row per line with the editor\'s syntax colours, centred block math')
 } finally {
   await stopBuiltElectron(app, { removeProfile: true })
