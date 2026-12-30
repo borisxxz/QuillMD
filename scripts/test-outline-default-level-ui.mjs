@@ -4,13 +4,14 @@
 // (with the caret in the editor), and folds are remembered per document
 // across tab switches.
 import assert from 'node:assert/strict'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 import { pressKey } from './lib/human-input.mjs'
 
-const root = `/tmp/horsemd-outline-level-${process.pid}`
+const root = await mkdtemp(join(tmpdir(), 'quillmd-outline-level-'))
 const port = Number(process.env.CDP_PORT || 9530 + (process.pid % 40))
 const docA = join(root, 'a.md')
 const docB = join(root, 'b.md')
@@ -50,8 +51,6 @@ const bracket = (side) => pressKey(app.send, {
 })
 
 try {
-  await rm(root, { recursive: true, force: true })
-  await mkdir(root, { recursive: true })
   await writeFile(docA, '# A1\n\nbody\n\n## A2\n\n### A3\n\n#### A4\n\n## A2b\n\n### A3b\n')
   await writeFile(docB, '# B1\n\nbody\n\n## B2\n\n### B3\n')
   app = await launchBuiltElectron({ profileDir: join(root, 'profile'), port, appArgs: [docA, docB] })
@@ -104,14 +103,14 @@ try {
   assert.ok(clicked && clicked.length === 5, 'setting row with 5 options')
   await activateTab('a.md')
   // The settings page closes the sidebar (App.jsx); open the outline again.
-  await app.evaluate(`document.querySelector('.activity-item[title="大纲"], .activity-item[title="Outline"]')?.click()`)
+  await app.evaluate(`[...document.querySelectorAll('button')].find((n) => n.offsetParent && /大纲|Outline/i.test(n.title || n.getAttribute('aria-label') || ''))?.click()`)
   await waitFor(async () => (await visibleItems()).startsWith('A1'), 'outline did not come back')
   assert.equal(await visibleItems(), 'A1', '1 tier')
   await activateTab('b.md')
   await waitFor(async () => (await visibleItems()).startsWith('B1'), 'outline did not follow b.md')
   assert.equal(await visibleItems(), 'B1')
 } finally {
-  if (app) await stopBuiltElectron(app)
-  await rm(root, { recursive: true, force: true })
+  if (app) await stopBuiltElectron(app, { removeProfile: true })
+  await rm(root, { recursive: true, force: true, maxRetries: 8 })
 }
 console.log('PASS outline default level UI: setting, one-click expand all, Mod+Alt+[ / ], per-document folds')

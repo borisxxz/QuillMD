@@ -4,6 +4,7 @@ import { setCodeBlockWrap } from './lib/code-wrap.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SidebarPanes from './components/SidebarPanes.jsx'
 import { syncSummary } from './lib/sync-status.js'
+import WikiBacklinks from './components/WikiBacklinks.jsx'
 import Outline from './components/Outline.jsx'
 import GlobalSearchPanel from './components/GlobalSearchPanel.jsx'
 import FloatingOutline from './components/FloatingOutline.jsx'
@@ -1448,7 +1449,25 @@ export default function App() {
                 docKey={outlineId}
                 defaultLevel={settings.outlineDefaultLevel}
                 folds={outlineFolds}
-              />
+              >
+                {!home && !isMobile && window.api.readWikiSource && outlineTab?.path && !isPlainTextDoc(outlineTab) && (
+                  <WikiBacklinks
+                    key={outlineTab.path}
+                    target={outlineTab.path}
+                    tabs={tabs}
+                    files={files}
+                    roots={folderRoots}
+                    liveContentRef={liveContentRef}
+                    onOpen={(path) => {
+                      if (split && splitTab.path === path) setFocusedPane('right')
+                      else {
+                        setFocusedPane('left')
+                        openPaths([path])
+                      }
+                    }}
+                  />
+                )}
+              </Outline>
             )
           )}
         </aside>

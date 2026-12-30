@@ -7,7 +7,8 @@
 本次比对 `BND-1/horseMD` 的 `main` 快照 `24c33cc18bc333630e1405973429e1463d83f152`。本地初始导入没有可验证的共同祖先，以相近的 `62d3078` 作为参考，三方试合并出现 61 个文件冲突。
 
 - 已适配 `9d19844` 的代码块自动换行、`ab895fb` 的工具提示及 `559e1ba` 的表格列对齐，保留自有 Word 导出和离线限制。
-- 已接入正文滚轮缩放、段落自动方向和文档方向声明、工作区内笔记链接和 HTML 导出中心的 PNG 分片保存。已参照 [HorseMD 的笔记链接跳转逻辑](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/components/editor-dom-content.js#L53-L80) 补齐跨文档标题定位，继续限制到工作区和已打开的 Markdown 文件。待验证项包括方向手动覆盖、双链反向引用、图片独立导出窗口、外部主题导入、整个界面缩放与独立设置窗口。需要分别检查 Markdown 往返、导出与多窗口设置一致性。
+- 已接入正文滚轮缩放、段落自动方向和文档方向声明、工作区内笔记链接和 HTML 导出中心的 PNG 分片保存。已参照 [HorseMD 的笔记链接跳转逻辑](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/components/editor-dom-content.js#L53-L80) 补齐跨文档标题定位，继续限制到工作区和已打开的 Markdown 文件。待验证项包括方向手动覆盖、图片独立导出窗口、外部主题导入、整个界面缩放与独立设置窗口。需要分别检查 Markdown 往返、导出与多窗口设置一致性。
+- 桌面大纲的反向引用是本地扩展。参照 [HorseMD 的文字节点处理及同名路径解析](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/wiki-links.js) 与[工作区范围](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/wiki-files.js)，仅在用户展开后查找，未启用工作区外的相邻目录扫描。键盘、焦点和触控尺寸参考 [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/c5bf3c9af7498dd38ffc0cf74b3c244208d42ea6)。通过 `npm run test:filesystem`、`npm run test:editor-input` 核对文件和链接解析，桌面构建后运行 `npm run test:wiki-ui` 验证跳转与原文保护。
 - 上游使用 Electron 45，本地基于 Electron 34。升级运行时、引入终端、账号或加密同步之前，需单独验证原生模块打包、权限、严格离线和已有云端数据兼容性。此次未合入这些功能。
 
 ## 独立仓库与发布关系

@@ -17,6 +17,7 @@ export default function Outline({
   loading = false,
   docKey = null,
   defaultLevel = 2,
+  children,
   folds = null
 }) {
   const { t } = useI18n()
@@ -274,6 +275,7 @@ export default function Outline({
           </>
         )}
       </div>
+      {children}
     </div>
   )
 }

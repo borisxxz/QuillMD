@@ -119,7 +119,14 @@ export function resolveWikiPath(path, docPath, files) {
 
 // Resolve only to an entry from the workspace or the open tabs. No URLs,
 // absolute paths, filesystem probing or implicit file creation.
+export function workspaceWikiResolver(files) {
+  const notes = files.filter((file) => MD_EXT_RE.test(file?.path || ''))
+  return (path, docPath) => {
+    if (!path || /^(?:[a-z][a-z0-9+.\-]*:|[/\\])/i.test(path)) return null
+    return resolveWikiPath(path, docPath, notes)
+  }
+}
+
 export function workspaceWikiPath(path, docPath, files) {
-  if (!path || /^(?:[a-z][a-z0-9+.\-]*:|[/\\])/i.test(path)) return null
-  return resolveWikiPath(path, docPath, files.filter((file) => MD_EXT_RE.test(file?.path || '')))
+  return workspaceWikiResolver(files)(path, docPath)
 }

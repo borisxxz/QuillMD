@@ -56,3 +56,46 @@ for (const bad of ['https://example.org/a', 'file:///work/a.md', '/work/a.md', '
   assert.equal(workspaceWikiPath(bad, '/work/b.md', allowed), null)
 }
 console.log('PASS wiki syntax, aliases, same names and limits on file access')
+
+// Incoming links share forward resolution. Only visible text in Markdown counts.
+const { findBacklinks } = await import('../src/renderer/src/lib/wiki-backlinks.js')
+const contents = {
+  '/notes/A.md': '---\nkey: [[B]]\n---\n\nTitle\r\n[[B#Top|Go]] and [[B.md]]\n\n`[[B]]` and ![[B]] and [[[B]]](https://example.org) and $[[B]]$\n\n```md\n[[B]]\n```',
+  '/notes/other/A.md': '[[B]] and [[../B]]',
+  '/notes/other/B.md': 'No links',
+  '/notes/bad.md': null,
+  '/notes/skipped.md': 'x'.repeat(524289),
+  '/notes/closed.md': '[[B]]',
+  '/notes/open.md': '[[B]]',
+  '/notes/live.md': '',
+  '/notes/中文.mdx': '[[b|别名]]',
+  '/notes/plain.txt': '[[B]]',
+  '/outside/sensitive.md': '[[B]]'
+}
+const reads = []
+const config = {
+  target: '/notes/B.md',
+  tabs: [
+    { path: '/notes/B.md', content: '[[B]]' },
+    { path: '/notes/open.md', content: '' },
+    { path: '/notes/live.md', content: '', id: 6 }
+  ],
+  files: [...Object.keys(contents), '/notes/closed.md'].map((path) => ({ path })),
+  roots: ['/notes'], live: new Map([[6, '[[B]]']]), cancelled: () => false,
+  read: async (root, path) => { reads.push(path); return contents[path] }
+}
+assert.deepEqual(await findBacklinks(config), {
+  rows: [
+    { path: '/notes/live.md', count: 1, line: 1 },
+    { path: '/notes/A.md', count: 2, line: 6 },
+    { path: '/notes/other/A.md', count: 1, line: 1 },
+    { path: '/notes/closed.md', count: 1, line: 1 },
+    { path: '/notes/中文.mdx', count: 1, line: 1 }
+  ], skipped: 2
+})
+assert.equal(reads.some((file) => /outside|open|live|plain/.test(file)), false)
+assert.equal(reads.filter((file) => file.endsWith('closed.md')).length, 1)
+assert.equal(await findBacklinks({ ...config, cancelled: () => true }), null)
+const many = Array.from({ length: 504 }, (_, i) => ({ path: `/notes/${i}.md` }))
+assert.deepEqual(await findBacklinks({ ...config, tabs: [], files: many, read: async () => '' }), { rows: [], skipped: 4 })
+console.log('PASS incoming links, scope, code, front matter, live tabs, duplicates, cancellation and limits')

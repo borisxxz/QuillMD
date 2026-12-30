@@ -2423,6 +2423,35 @@ body.hm-row-resizing { cursor: row-resize; user-select: none; }
   min-height: 0;
   flex: 1;
 }
+.wiki-incoming {
+  display: flex;
+  flex-direction: column;
+  max-height: 45%;
+  border-top: 1px solid var(--border);
+  padding: 4px 8px;
+}
+.wiki-incoming button {
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 9px;
+  min-height: 44px;
+  min-width: 44px;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+}
+.wiki-incoming button:hover { background: var(--accent-soft); }
+.wiki-incoming button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.wiki-incoming-head, .wiki-incoming-head button { display: flex; align-items: center; gap: 6px; }
+.wiki-incoming-head button:first-child { flex: 1; font-weight: 600; }
+.wiki-incoming-head strong { margin-left: auto; color: var(--accent); }
+.wiki-incoming-list { overflow-y: auto; min-height: 0; }
+.wiki-incoming-list button { display: grid; width: 100%; grid-template-columns: minmax(0, 1fr); gap: 3px; }
+.wiki-incoming-list small, .wiki-incoming-list span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wiki-incoming-list small, .wiki-incoming-list [role="status"] { color: var(--muted); font-size: 12px; }
+.wiki-incoming-list [role="status"]:not(:empty) { padding: 6px 9px; }
 .outline-item {
   position: relative;
   display: flex;
