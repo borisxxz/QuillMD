@@ -33,7 +33,13 @@ const clickAt = async (point) => {
   for (const type of ['mouseMoved', 'mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, button: 'left', clickCount: 1, ...point })
 }
 const toggleSource = async () => {
-  const point = await app.evaluate(`(() => { const n = [...document.querySelectorAll('.status-btn')].find(n => /源码|Source/.test(n.title || n.textContent || '')); const r = n.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 } })()`)
+  const point = await app.evaluate(`(() => {
+    const button = [...document.querySelectorAll('.status-btn')].find(n =>
+      n.offsetParent && /^(切换源码模式|Toggle source mode)/.test(n.title))
+    if (!button) throw new Error('Source mode button missing')
+    const r = button.getBoundingClientRect()
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 }
+  })()`)
   await clickAt(point)
 }
 const sourceState = () => app.evaluate(`(() => {
