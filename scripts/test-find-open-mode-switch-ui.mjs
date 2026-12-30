@@ -18,11 +18,12 @@ const lines = ['# 沙箱API工具调用说明', '']
 for (let i = 0; i < 40; i += 1) lines.push(`第${i}段，用于撑开文档高度的普通文字，沙箱里不会用到。`, '')
 lines.push('| 参数 | 必填 | 说明 |', '| --- | --- | --- |', '| `is_trailer` | 否 | 是否只看预告：1=仅还没开抢的在线有券商品，按开抢时间升序 |', '')
 for (let i = 40; i < 80; i += 1) lines.push(`第${i}段，后半部分的普通文字。`, '')
-const root = await mkdtemp(join(tmpdir(), 'horsemd-find-open-switch-'))
-const file = join(root, 'doc.md')
+const profileDir = await mkdtemp(join(tmpdir(), 'horsemd-find-open-switch-'))
+const file = join(profileDir, 'doc.md')
 await writeFile(file, lines.join('\n'))
 
-const app = await launchBuiltElectron({ profileDir: join(root, 'profile'), port: 29950 + process.pid % 40, appArgs: [file, '--horsemd-input-trace'] })
+await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
+const app = await launchBuiltElectron({ profileDir, cleanProfile: false, port: 29950 + process.pid % 40, appArgs: [file, '--horsemd-input-trace'] })
 const send = app.send.bind(app)
 const waitFor = async (check, message, attempts = 80) => {
   for (let i = 0; i < attempts; i += 1) { const value = await check(); if (value) return value; await sleep(100) }
@@ -103,7 +104,7 @@ try {
   failed = true
   console.log(`FAIL ${String(error?.message || error).slice(0, 1200)}`)
 } finally {
-  await stopBuiltElectron(app)
+  await stopBuiltElectron(app, { removeProfile: true })
 }
 console.log(failed ? 'FAIL find-open mode switch' : 'PASS find-open mode switch: an edit after searching keeps the caret across rich→source; pure find navigation keeps the find result')
 process.exit(failed ? 1 : 0)

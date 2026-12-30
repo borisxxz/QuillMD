@@ -371,6 +371,8 @@ cd dist
 
 便携包不会创建卸载项/快捷方式；删除文件夹即卸载。
 
+发布任务在上传前将本次生成的 ZIP 解压到独立临时目录，确认 `QuillMD\QuillMD.exe` 存在后，把 `HM_TEST_APP_EXE` 设为该程序的绝对路径。使用 Node 22 依次运行 `npm run test:find-modes-ui` 和 `npm run test:find-open-mode-switch-ui`。两组测试都使用独立离线配置，在后台检查富文本与源码查找、编辑后的替换范围、选区删空后重复替换和切换模式时的光标定位。任一失败都要停止上传，保留安装器首窗检查。
+
 ## 6. Release / CNB 同步
 
 从 v0.0.4 起，平台任务在摘要规范化后运行 `node scripts/ci/prepare-update-feed.mjs <win|mac|linux> dist`。脚本直接读取各平台实际制品，用 SHA-512 和文件大小核验清单，补齐 Arch 包，并将摘要字段放在文件列表之前。该顺序可避免旧客户端把首项摘要误用于最后一个下载文件。

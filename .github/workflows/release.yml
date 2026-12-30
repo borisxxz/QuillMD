@@ -159,6 +159,29 @@ jobs:
           7z t "${ZIP}"
           echo "Portable zip: dist/${ZIP}"
 
+      # The CDP client uses Node 22's built-in WebSocket. Keep packaging on Node 20.
+      - name: Setup Node for Windows UI tests
+        if: matrix.platform == 'win'
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Test find and replace in the extracted Windows portable app
+        if: matrix.platform == 'win'
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw package.json | ConvertFrom-Json).version
+          $target = Join-Path $env:RUNNER_TEMP "quillmd-portable-$([guid]::NewGuid())"
+          7z x "dist/QuillMD-$version-win-x64-portable.zip" "-o$target"
+          if ($LASTEXITCODE -ne 0) { throw 'Portable ZIP extraction failed' }
+          $env:HM_TEST_APP_EXE = Join-Path $target 'QuillMD/QuillMD.exe'
+          if (-not (Test-Path -LiteralPath $env:HM_TEST_APP_EXE -PathType Leaf)) { throw 'Portable executable is missing' }
+          npm run test:find-modes-ui
+          if ($LASTEXITCODE -ne 0) { throw 'Find and replace regression' }
+          npm run test:find-open-mode-switch-ui
+          if ($LASTEXITCODE -ne 0) { throw 'Find mode switch regression' }
+
       # Catch the Windows 11 26300 NSIS startup crash before publishing.
       # Silent install passes even when the wizard crashes, so this checks
       # that the GUI process is still alive after the first window.
