@@ -2,7 +2,10 @@
 // page zoom. Print, export and conversion windows must stay at their own size.
 import { DEFAULT_UI_ZOOM, normalizeUiZoom } from '../shared/ui-zoom.js'
 
-export function createUiZoom({ ipcMain, isTrustedSender, getMainWindow, getSettingsWindow = () => null, platform = process.platform }) {
+export function createUiZoom({
+  ipcMain, isTrustedSender, getMainWindow, getSettingsWindow = () => null,
+  getFocusedWindow = () => null, zoomReader, platform = process.platform
+}) {
   // The preload calls this before first paint. With no saved preference keep
   // Chromium's old View-menu zoom, clamped to the supported range.
   ipcMain.on('window:uiZoom', (event, percent) => {
@@ -25,8 +28,9 @@ export function createUiZoom({ ipcMain, isTrustedSender, getMainWindow, getSetti
 
   function step(direction) {
     return (_item, focused) => {
-      const win = focused || getMainWindow()
-      if (focused && focused !== getMainWindow() && focused !== getSettingsWindow()) return
+      const main = getMainWindow()
+      const win = focused || getFocusedWindow() || main
+      if (win && win !== main && win !== getSettingsWindow()) return zoomReader?.(win, direction)
       if (win && !win.isDestroyed()) win.webContents.send('window:uiZoomStep', direction)
     }
   }

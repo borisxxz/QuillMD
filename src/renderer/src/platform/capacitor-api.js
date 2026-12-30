@@ -285,6 +285,7 @@ const capabilities = {
   watch: false,
   windowControls: false,
   settingsWindow: false,
+  comparisonWindow: false,
   closeToTray: false,
   globalShortcuts: false,
   devtools: false,

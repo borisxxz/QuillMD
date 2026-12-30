@@ -26,6 +26,7 @@ const COMMAND_PALETTE_ICONS = {
   'file.history': 'history',
   'file.deleted': 'trash',
   'file.attach': 'paperclip',
+  'file.compareWindow': 'monitor',
   'file.exportPdf': 'file',
   'file.exportHtml': 'globe',
   'file.exportImage': 'image',
@@ -64,6 +65,7 @@ export const SETTINGS_BACKGROUND_HANDLERS = new Set([
   'save',
   'saveAs',
   'attachFile',
+  'compareWindow',
   'exportPdf',
   'exportHtml',
   'exportImage',
@@ -114,6 +116,7 @@ export function shouldBlockForSettings(handler, activeTabKind) {
 
 export function createMenuHandlers({
   pickEditableId,
+  compareTab,
   activeId,
   setHome,
   isMobile,
@@ -194,6 +197,7 @@ export function createMenuHandlers({
       if (id) saveTab(id, true)
     },
     attachFile: attachFiles,
+    compareWindow: () => compareTab(pickEditableId()),
     renameFile: () => renameFile?.(),
     fileHistory: () => fileHistory?.(),
     deletedFiles: () => deletedFiles?.(),

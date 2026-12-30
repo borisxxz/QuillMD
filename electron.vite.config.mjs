@@ -34,6 +34,7 @@ export default defineConfig({
         input: {
           index: resolve(__dirname, 'src/preload/index.js'),
           settings: resolve(__dirname, 'src/preload/settings.js'),
+          compare: resolve(__dirname, 'src/preload/compare.js'),
           'image-preview': resolve(__dirname, 'src/preload/image-preview.js')
         },
         output: {
@@ -58,6 +59,7 @@ export default defineConfig({
       rollupOptions: {
         input: {
           index: resolve(__dirname, 'src/renderer/index.html'),
+          compare: resolve(__dirname, 'src/renderer/compare.html'),
           'image-preview': resolve(__dirname, 'src/renderer/image-preview.html')
         }
       }

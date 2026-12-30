@@ -24,6 +24,7 @@ export default function Topbar({
   onNew,
   onCloseOthers,
   onOpenRight,
+  onCompareTab,
   onRename,
   onDuplicate,
   onDelete,
@@ -64,6 +65,7 @@ export default function Topbar({
         onNew={onNew}
         onCloseOthers={onCloseOthers}
         onOpenRight={onOpenRight}
+        onCompareTab={onCompareTab}
         onRename={onRename}
         onDuplicate={onDuplicate}
         onDelete={onDelete}

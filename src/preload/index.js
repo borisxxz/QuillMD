@@ -48,6 +48,10 @@ const api = {
     ipcRenderer.invoke('html:savePreview', { token, defaultName }),
   savePNGPreview: (token, pngScale) => ipcRenderer.invoke('html:savePreview', { token, pngScale }),
   openImagePreview: (payload) => ipcRenderer.invoke('image-preview:open', payload),
+  openComparison: (snapshot) => ipcRenderer.invoke('comparison:open', snapshot),
+  onComparisonRequest: on('comparison:request'),
+  replyComparison: (requestId, result) => ipcRenderer.send('comparison:reply', requestId, result),
+  syncComparisonTabs: (tabIds) => ipcRenderer.send('comparison:tabs', tabIds),
   onFocusImageSource: on('image-preview:focus-source'),
   disposeHTMLPreview: (token) => ipcRenderer.invoke('html:disposePreview', token),
   detectPandoc: () => ipcRenderer.invoke('pandoc:detect'),
@@ -217,6 +221,7 @@ const api = {
   // extensible") and white-screens the app. Desktop supports everything.
   capabilities: {
     settingsWindow: true,
+    comparisonWindow: true,
     customThemes: true,
     folderWorkspace: true,
     watch: true,

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Icon } from './icons.jsx'
 import { useI18n } from '../i18n.jsx'
 import { isMarkdownName } from '../paths.js'
@@ -6,6 +7,7 @@ import { copyToClipboard } from '../ui.js'
 import { labelWithShortcut } from '../lib/commands/shortcut-labels.js'
 import ExportContextSubmenu from './ExportContextSubmenu.jsx'
 import { isTabDirty } from '../lib/tab-state.js'
+import { clampFloatingRect } from '../lib/menuPosition.js'
 
 export default function Tabs({
   tabs,
@@ -17,6 +19,7 @@ export default function Tabs({
   onNew,
   onCloseOthers,
   onOpenRight,
+  onCompareTab,
   onRename,
   onDuplicate,
   onDelete,
@@ -32,6 +35,7 @@ export default function Tabs({
   const activeRef = useRef(null)
   // Right-click context menu: { x, y, tab } in viewport coords, or null.
   const [menu, setMenu] = useState(null)
+  const menuRef = useRef(null)
   // Tab drag-reorder (#31). dragIndexRef holds the source index during a drag;
   // dragOverIndex drives the visual insertion indicator (the tab being hovered).
   const dragIndexRef = useRef(null)
@@ -69,6 +73,23 @@ export default function Tabs({
   useEffect(() => {
     activeRef.current?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
   }, [activeId, tabs.length])
+
+  // Account for the translated menu width and increased UI zoom.
+  useLayoutEffect(() => {
+    const node = menuRef.current
+    if (!menu || !node) return
+    const place = () => {
+      const position = clampFloatingRect({
+        x: menu.x, y: menu.y, width: node.offsetWidth, height: node.offsetHeight,
+        viewportWidth: window.innerWidth, viewportHeight: window.innerHeight, margin: 4
+      })
+      node.style.left = position.left + 'px'
+      node.style.top = position.top + 'px'
+    }
+    place()
+    window.addEventListener('resize', place)
+    return () => window.removeEventListener('resize', place)
+  }, [menu])
 
   // Close the menu on Escape (clicks outside are handled by the backdrop).
   useEffect(() => {
@@ -151,7 +172,8 @@ export default function Tabs({
         <Icon name="plus" size={16} />
       </button>
 
-      {menu && (
+      {/* Outside the topbar stacking context, above the formatting toolbar. */}
+      {menu && createPortal(
         <>
           <div
             className="menu-backdrop"
@@ -163,11 +185,9 @@ export default function Tabs({
           />
           <div
             className="tab-ctxmenu"
+            ref={menuRef}
             role="menu"
-            style={{
-              left: Math.min(menu.x, window.innerWidth - 220),
-              top: Math.min(menu.y, window.innerHeight - 400)
-            }}
+            style={{ width: 'max-content', maxWidth: 'calc(100vw - 8px)', maxHeight: 'calc(100vh - 8px)', overflow: 'auto' }}
           >
             {(() => {
               const tab = menu.tab
@@ -176,6 +196,11 @@ export default function Tabs({
               const run = (fn) => () => { fn(); setMenu(null) }
               return (
                 <>
+                  {window.api.capabilities?.comparisonWindow === true && window.api.openComparison && onCompareTab && tab.kind !== 'settings' && (
+                    <button className="tab-menu-item" data-command="file.compareWindow" onClick={run(() => onCompareTab(tab.id))}>
+                      {t('cmd.compareWindow')}
+                    </button>
+                  )}
                   {window.api.capabilities?.splitView !== false && onOpenRight && tabs.length > 1 && (
                     <>
                       <button className="tab-menu-item" onClick={run(() => onOpenRight(tab.id))}>
@@ -236,7 +261,8 @@ export default function Tabs({
               )
             })()}
           </div>
-        </>
+        </>,
+        scrollRef.current?.closest('.app') || document.body
       )}
     </div>
   )

@@ -9,6 +9,7 @@ import { canGrantLocalFonts, createLocalFontGrant, getAllowedExternalUrl, isAllo
 import { registerDocumentIpc } from './documents.js'
 import { createUiZoom } from './ui-zoom.js'
 import { registerSettingsWindow } from './settings-window.js'
+import { registerComparisonWindows } from './comparison-windows.js'
 import { registerFileSystemIpc } from './filesystem.js'
 import { registerSyncWorkspaceIpc } from './sync-workspaces.js'
 import { registerSyncServiceIpc, SyncService } from './sync-service.js'
@@ -161,7 +162,8 @@ if (!gotLock) {
 // listener. Hold them until the renderer signals 'app-ready', then deliver —
 // otherwise the launched file is lost and the restored session shows instead.
 let pendingLaunch = { files: [], folders: [] }
-ipcMain.on('app-ready', () => {
+ipcMain.on('app-ready', (event) => {
+  if (!isMainFrame(event)) return
   rendererReady = true
   const { files, folders } = pendingLaunch
   pendingLaunch = { files: [], folders: [] }
@@ -378,6 +380,13 @@ function sendToRenderer(channel, payload) {
 
 const isTrustedMainSender = (event) =>
   Boolean(mainWindow && !mainWindow.isDestroyed() && event?.sender?.id === mainWindow.webContents.id)
+const isMainFrame = (event) => isTrustedMainSender(event) && event.senderFrame === event.sender.mainFrame
+const comparisonWindows = registerComparisonWindows({
+  ipcMain, BrowserWindow, getMainWindow: () => mainWindow, focusMainWindow,
+  background: backgroundTestMode,
+  preload: join(__dirname, '../preload/compare.cjs'),
+  page: pathToFileURL(join(__dirname, '../renderer/compare.html')).href
+})
 const settingsWindow = registerSettingsWindow({
   ipcMain, BrowserWindow,
   getMainWindow: () => mainWindow,
@@ -393,8 +402,7 @@ const settingsWindow = registerSettingsWindow({
     return win.loadURL(url.href)
   }
 })
-const isPreferenceSender = (event) =>
-  settingsWindow.trusted(event) || (isTrustedMainSender(event) && event.senderFrame === event.sender.mainFrame)
+const isPreferenceSender = (event) => settingsWindow.trusted(event) || isMainFrame(event)
 const sendToPreferenceWindows = (channel, value) => {
   sendToRenderer(channel, value)
   settingsWindow.send(channel, value)
@@ -469,6 +477,12 @@ function createWindow() {
   mainWindow.on('maximize', emitMaxState)
   mainWindow.on('unmaximize', emitMaxState)
 
+  // A reloaded renderer owns a different set of live tab IDs. Retire old
+  // request relays before it can answer a message about another session.
+  mainWindow.webContents.on('did-start-navigation', ({ isMainFrame: mainFrame, isSameDocument }) => {
+    if (mainFrame && !isSameDocument) comparisonWindows.closeAll()
+  })
+  mainWindow.webContents.on('render-process-gone', comparisonWindows.closeAll)
 
   // Warn about unsaved changes before the window closes (macOS traffic light,
   // the custom Windows close button, Cmd/Ctrl+Q). The dirty state lives in the
@@ -490,6 +504,7 @@ function createWindow() {
   }
 
   mainWindow.on('closed', () => {
+    comparisonWindows.closeAll()
     settingsWindow.close()
     mainWindow = null
     rendererReady = false
@@ -643,7 +658,9 @@ ipcMain.handle('shell:openExternal', async (event, url) => {
 })
 const zoomMenu = createUiZoom({
   ipcMain, isTrustedSender: isPreferenceSender, getMainWindow: () => mainWindow,
-  getSettingsWindow: settingsWindow.current
+  getSettingsWindow: settingsWindow.current,
+  getFocusedWindow: () => BrowserWindow.getFocusedWindow(),
+  zoomReader: comparisonWindows.zoom
 })
 
 ipcMain.handle('shell:openFileUrl', async (event, url) => {
@@ -1014,15 +1031,15 @@ ipcMain.handle('image:inlineForSave', async (event, content, targetPath) => {
 // ----------------------------- window controls -----------------------------
 // Custom min/max/close buttons (the native overlay is disabled so the renderer
 // can style their hover states). macOS keeps its native traffic lights.
-ipcMain.handle('window:minimize', () => mainWindow?.minimize())
-ipcMain.handle('window:toggleMaximize', () => {
-  if (!mainWindow) return false
+ipcMain.handle('window:minimize', (event) => { if (isMainFrame(event)) mainWindow.minimize() })
+ipcMain.handle('window:toggleMaximize', (event) => {
+  if (!isMainFrame(event)) return false
   if (mainWindow.isMaximized()) mainWindow.unmaximize()
   else mainWindow.maximize()
   return mainWindow.isMaximized()
 })
-ipcMain.handle('window:close', () => mainWindow?.close())
-ipcMain.handle('window:isMaximized', () => mainWindow?.isMaximized() ?? false)
+ipcMain.handle('window:close', (event) => { if (isMainFrame(event)) mainWindow.close() })
+ipcMain.handle('window:isMaximized', (event) => isMainFrame(event) && mainWindow.isMaximized())
 // Settings › General. The preference itself is persisted by the renderer; main
 // only needs the live value.
 ipcMain.handle('window:setCloseToTray', (event, value) => {
@@ -1061,7 +1078,8 @@ ipcMain.handle('window:toggleDevTools', (event) => {
 // chose to discard). A real quit quits the whole app; with close-to-tray on a
 // plain close only hides the window (and `allowClose` stays false so the next
 // close goes through the same confirm path again).
-ipcMain.on('app:confirm-close', () => {
+ipcMain.on('app:confirm-close', (event) => {
+  if (!isMainFrame(event)) return
   if (isQuitting) {
     allowClose = true
     app.quit()
@@ -1076,7 +1094,8 @@ ipcMain.on('app:confirm-close', () => {
 })
 // The user cancelled the close. Clear the quit intent so a later window-close
 // (e.g. the macOS traffic light) isn't mistaken for a quit.
-ipcMain.on('app:cancel-close', () => {
+ipcMain.on('app:cancel-close', (event) => {
+  if (!isMainFrame(event)) return
   isQuitting = false
   updater.cancelPendingInstall()
 })
@@ -1124,7 +1143,8 @@ ipcMain.handle('offline:set', (event, value) => {
   return { ok: true, offline: next }
 })
 
-ipcMain.handle('menu:setKeybindings', async (_event, accelerators) => {
+ipcMain.handle('menu:setKeybindings', async (event, accelerators) => {
+  if (!isMainFrame(event)) return { ok: false }
   const normalized = normalizeMenuKeybindingPayload(accelerators)
   if (!normalized.ok) return normalized
   menuKeybindings = normalized.keybindings
@@ -1141,7 +1161,9 @@ function menuCmd(cmd) {
   return (_item, focused) => {
     const target = focused || BrowserWindow.getFocusedWindow()
     if (target && target !== mainWindow) {
-      if (cmd === 'closeTab' && target === settingsWindow.current()) target.close()
+      const reader = comparisonWindows.owns(target)
+      if (cmd === 'closeTab' && (reader || target === settingsWindow.current())) target.close()
+      else if (reader && cmd === 'find') target.webContents.send('comparison:find')
       return
     }
     sendToRenderer('menu', cmd)
@@ -1179,6 +1201,7 @@ function buildMenu() {
         { label: 'New File', accelerator: menuAccelerator('file.new'), click: menuCmd('new') },
         { label: 'Open File…', accelerator: menuAccelerator('file.open'), click: menuCmd('open') },
         { label: 'Open Folder…', accelerator: menuAccelerator('workspace.openFolder'), click: menuCmd('openFolder') },
+        { id: 'file.compareWindow', label: 'Open in Comparison Window', accelerator: menuAccelerator('file.compareWindow'), click: menuCmd('compareWindow') },
         { label: 'Attach File…', click: menuCmd('attachFile') },
         { type: 'separator' },
         { label: 'Save', accelerator: menuAccelerator('file.save'), click: menuCmd('save') },
@@ -1199,7 +1222,7 @@ function buildMenu() {
           ]
         },
         { type: 'separator' },
-        { label: 'Close Tab', accelerator: menuAccelerator('tab.close'), click: menuCmd('closeTab') },
+        { id: 'tab.close', label: 'Close Tab', accelerator: menuAccelerator('tab.close'), click: menuCmd('closeTab') },
         {
           id: 'app.settings', label: 'Settings…', accelerator: menuAccelerator('app.settings'),
           click: (_item, focused) => {

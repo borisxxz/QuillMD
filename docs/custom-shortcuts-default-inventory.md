@@ -13,6 +13,7 @@
 | file.history | cmd.fileHistory | file | app |  |  |  |  |  | Renderer | 是 |
 | file.deleted | cmd.recentlyDeleted | file | app |  |  |  |  |  | Renderer | 是 |
 | file.attach | cmd.attachFile | file | document |  |  |  |  |  | Electron menu | 是 |
+| file.compareWindow | cmd.compareWindow | file | document |  |  |  |  |  | Electron menu | 是 |
 | file.exportPdf | cmd.exportPdf | file | document | Mod+Shift+E | ⌘⇧E | Ctrl+Shift+E | CmdOrCtrl+Shift+E | CmdOrCtrl+Shift+E | Electron menu | 是 |
 | file.exportHtml | cmd.exportHtml | file | document |  |  |  |  |  | Electron menu | 是 |
 | file.exportImage | cmd.exportImage | file | document |  |  |  |  |  | Electron menu | 是 |

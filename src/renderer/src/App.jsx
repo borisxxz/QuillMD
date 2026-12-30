@@ -85,6 +85,7 @@ import { useAutoSync } from './hooks/useAutoSync.js'
 import { usePdfExport } from './hooks/usePdfExport.js'
 import { useHtmlExport } from './hooks/useHtmlExport.js'
 import { useImagePreview } from './hooks/useImagePreview.js'
+import { useCompareWindows } from './hooks/useCompareWindows.js'
 import { usePandocExport } from './hooks/usePandocExport.js'
 import { useKeybindings } from './hooks/useKeybindings.js'
 import { useSystemColorScheme } from './hooks/useSystemColorScheme.js'
@@ -617,6 +618,12 @@ export default function App() {
     if (editorApi) return null
     return tabsRef.current.find((tab) => tab.id === id)?.content || ''
   }, [editorApis, sourceTextareas, tabsRef])
+
+  const compareTab = useCompareWindows({
+    tabs, tabsRef, activeIdRef, splitId, focusedTabRef, setHome, setActiveId, setFocusedPane,
+    getMarkdownForTab, sourceTextareas, sourceEditedIds, liveContentRef, editorApis,
+    richLoadingIds, effectiveTheme, lang, tRef
+  })
 
   const getSettledMarkdownForTab = useCallback(async (id) => {
     const sourceElement = sourceTextareas.current[id]
@@ -1155,6 +1162,7 @@ export default function App() {
   }, [effectiveKeybindings])
   handlers.current = createMenuHandlers({
     pickEditableId,
+    compareTab,
     openSettings,
     activeId,
     setHome,
@@ -1399,6 +1407,7 @@ export default function App() {
         onNew={newTab}
         onCloseOthers={closeOthers}
         onOpenRight={openRight}
+        onCompareTab={compareTab}
         onRename={renameTabFile}
         onDuplicate={duplicateTabFile}
         onDelete={deleteTabFile}

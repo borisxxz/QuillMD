@@ -15,6 +15,7 @@
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import fsp from 'node:fs/promises'
+import { release as kernelRelease } from 'node:os'
 import { dirname, join } from 'node:path'
 import { execFile, spawn } from 'node:child_process'
 import { promisify } from 'node:util'
@@ -26,15 +27,31 @@ import {
   downloadSources,
   macBundlePath,
   macBundleReplaceable,
-  normalizeSha512,
+  macBundleSupportsSystem,
   parseChecksums,
   parseUpdateYaml,
   pickUpdateAsset,
   plistVersion,
-  rankSources
+  rankSources,
+  updateChecksum,
+  verifiedUpdateMatches
 } from './update-core.js'
 
 const execFileAsync = promisify(execFile)
+
+function macVersions() {
+  if (process.platform !== 'darwin') return {}
+  let macOSVersion, kernelVersion
+  try { macOSVersion = process.getSystemVersion() } catch {}
+  try { kernelVersion = kernelRelease() } catch {}
+  return { macOSVersion, kernelVersion }
+}
+
+function updateRequirements(item) {
+  const { minimumMacOSVersion, minimumSystemVersion, arch } = item
+  return { minimumMacOSVersion, minimumSystemVersion, arch }
+}
+
 // The production feed is CNB: its release pages and asset downloads are
 // reachable directly from China. GitHub is only the CI build source.
 const CNB_REPO = 'boris007/QuillMD'
@@ -103,11 +120,13 @@ function cnbMetadataFile() {
 
 export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requestQuit, log = null, isOffline = () => false }) {
   const request = createElectronRequest(net)
+  const versions = macVersions()
   let release = null // the last release fetched by update:check
   let state = { status: 'idle' }
   let controller = null
   let cancelling = false
   let pendingInstall = null
+  let verified = null // main-process only, never supplied by the renderer
 
   const publish = (next) => {
     state = next
@@ -123,10 +142,14 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
       version: release.version,
       platform: process.platform,
       arch: process.arch,
+      ...versions,
+      manifest: release.manifest,
       linuxPackage: process.platform === 'linux' ? linuxPackage() : null,
       macWritable: process.platform === 'darwin' && macWritable(bundle)
     })
   }
+
+  const stillCompatible = job => verifiedUpdateMatches(job, release?.version, target())
 
   async function fetchRelease() {
     // The test harness still serves a GitHub-shaped release object.
@@ -140,12 +163,14 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
       const data = await res.json()
       release = {
         version: String(data.tag_name || '').replace(/^v/i, ''),
+        manifest: updateRequirements(data),
         url: data.html_url || RELEASES_PAGE,
         name: typeof data.name === 'string' ? data.name : '',
         notes: typeof data.body === 'string' ? data.body.slice(0, 4000) : '',
         assets: (Array.isArray(data.assets) ? data.assets : [])
           .filter((asset) => asset && typeof asset.name === 'string' && allowedUrl(String(asset.browser_download_url || '')))
-          .map((asset) => ({ name: asset.name, url: asset.browser_download_url, size: Number(asset.size) || 0, sha256: digestSha256(asset.digest) }))
+          .map((asset) => ({ ...updateRequirements(asset), name: asset.name, url: asset.browser_download_url,
+            size: Number(asset.size) || 0, sha256: digestSha256(asset.digest) }))
       }
       return release
     }
@@ -171,10 +196,12 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
     const metadata = parseUpdateYaml(await metadataRes.text())
     release = {
       version: metadata.version || tag.replace(/^v/, ''),
+      manifest: updateRequirements(metadata),
       url: `${CNB_RELEASES}/tag/${tag}`,
       name: `QuillMD ${metadata.version || tag.replace(/^v/, '')}`,
       notes: `## QuillMD ${metadata.version || tag.replace(/^v/, '')}\n\n请查看发布页了解本次更新内容。`,
       assets: metadata.files.map((file) => ({
+        ...updateRequirements(file),
         name: file.url,
         url: `${CNB_DOWNLOAD_ROOT}/${tag}/${file.url}`,
         size: Number(file.size) || 0,
@@ -192,6 +219,11 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
     try {
       const r = await fetchRelease()
       const picked = target()
+      if (state.status === 'ready' && !verifiedUpdateMatches(verified, r.version, picked)) {
+        verified = null
+        pendingInstall = null
+        publish({ status: 'idle' })
+      }
       return {
         ok: true,
         latest: r.version,
@@ -222,14 +254,15 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
   // uploaded `latest*.yml` to hex for older clients). The GitHub-shaped test
   // feed carries a SHA-256 digest. The expected value is never taken from a
   // mirror or the renderer.
-  async function expectedSha(asset, signal) {
-    const sha512 = normalizeSha512(asset.sha512)
-    if (sha512) return { algo: 'sha512', value: sha512 }
-    if (asset.sha256) return { algo: 'sha256', value: asset.sha256 }
-    const sumsAsset = release.assets.find((item) => item.name === 'SHA256SUMS.txt')
+  async function expectedSha(asset, source, signal) {
+    const checksum = updateChecksum(asset)
+    if (checksum) return checksum
+    const sumsAsset = source.assets.find((item) => item.name === 'SHA256SUMS.txt')
     if (!sumsAsset) throw new Error('这个版本缺少校验信息，为安全起见不能直接下载。')
     const expected = parseChecksums(await readText(sumsAsset.url, signal)).get(asset.name)
     if (!expected) throw new Error(`校验文件里没有 ${asset.name}，为安全起见不能直接下载。`)
+    // Cache the trusted fallback only on this particular fetched release.
+    asset.sha256 = expected
     return { algo: 'sha256', value: expected }
   }
 
@@ -321,7 +354,7 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
 
   async function download() {
     if (state.status === 'downloading') return state
-    if (state.status === 'ready' && state.version === release?.version) return state
+    if (state.status === 'ready' && stillCompatible(verified)) return state
     if (!release) await fetchRelease()
     if (compareVersions(release.version, currentVersion(app)) <= 0) throw new Error('已经是最新版本。')
     const picked = target()
@@ -330,11 +363,13 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
     controller = new AbortController()
     cancelling = false
     const { signal } = controller
-    const version = release.version
+    const sourceRelease = release
+    const version = sourceRelease.version
     publish({ status: 'downloading', version, mode, name: asset.name, received: 0, total: asset.size, via: null })
     trace({ step: 'download', version, asset: asset.name, mode })
 
-    const expected = await expectedSha(asset, signal)
+    const expected = await expectedSha(asset, sourceRelease, signal)
+    const identity = { version, mode, name: asset.name, ...expected }
     // install: a private folder; open / reveal: the user's Downloads.
     const dir = mode === 'install' ? join(app.getPath('temp'), 'horsemd-update', version) : app.getPath('downloads')
     await fsp.mkdir(dir, { recursive: true })
@@ -372,6 +407,10 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
         : `下载失败（${failures.join('；')}）。请检查网络后重试，或到 CNB 发布页下载。`)
     }
     const { received, total, via } = fetched
+    if (!stillCompatible(identity)) {
+      await fsp.rm(part, { force: true })
+      throw new Error('可用更新已变化，请重新检查。')
+    }
     await fsp.rm(file, { force: true })
     await fsp.rename(part, file)
 
@@ -386,7 +425,12 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
       installFrom = join(unpacked, name)
       const plist = await fsp.readFile(join(installFrom, 'Contents', 'Info.plist'), 'utf8')
       if (plistVersion(plist) !== version) throw new Error('更新包的版本号不对，已停止。')
+      if (!macBundleSupportsSystem(plist, versions.macOSVersion, process.arch)) {
+        throw new Error('更新包的最低 macOS 版本不匹配，已停止。')
+      }
     }
+    if (!stillCompatible(identity)) throw new Error('可用更新已变化，请重新检查。')
+    verified = identity
     controller = null
     trace({ step: 'ready', version, asset: asset.name, via })
     if (mode === 'open') shell.openPath(file)
@@ -422,7 +466,7 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
 
   // Open / reveal what was downloaded (open / reveal modes, after the fact).
   ipcMain.handle('update:showFile', () => {
-    if (state.status !== 'ready' || !state.file) return false
+    if (state.status !== 'ready' || !state.file || !stillCompatible(verified)) return false
     if (state.mode === 'open') shell.openPath(state.file)
     else shell.showItemInFolder(state.file)
     return true
@@ -431,13 +475,13 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
   ipcMain.handle('update:install', () => {
     if (isOffline()) return { ok: false, offline: true, error: 'offline' }
     if (!FEED) return { ok: false, error: 'disabled' }
-    if (state.status !== 'ready' || state.mode !== 'install') return false
+    if (state.status !== 'ready' || state.mode !== 'install' || !stillCompatible(verified)) return false
     // Never in a dev / test run: the "app" there is node_modules' Electron.
     if (!app.isPackaged) {
       trace({ step: 'install-refused-unpackaged' })
       return false
     }
-    pendingInstall = { ...state }
+    pendingInstall = { ...state, verified }
     trace({ step: 'install-requested', version: state.version })
     requestQuit()
     return true
@@ -457,7 +501,7 @@ export function registerUpdater({ app, ipcMain, net, shell, sendToRenderer, requ
     runPendingInstall() {
       const job = pendingInstall
       pendingInstall = null
-      if (!job) return
+      if (!job || !stillCompatible(job.verified)) return
       try {
         if (process.platform === 'win32') {
           spawn(job.installFrom, ['--updated', '/S', '--force-run'], { detached: true, stdio: 'ignore' }).unref()

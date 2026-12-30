@@ -151,9 +151,9 @@ assert.deepEqual(saveKeybindingState({
 
 const commandsWithDefaults = COMMAND_DEFINITIONS.filter((command) => command.defaultKeybindings?.length)
 assert.ok(commandsWithDefaults.length >= 15)
-assert.equal(COMMAND_DEFINITIONS.length, 58)
+assert.equal(COMMAND_DEFINITIONS.length, 59)
 assert.equal(COMMAND_DEFINITIONS.filter((command) => command.configurable === false).length, 4)
-assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 43)
+assert.equal(COMMAND_DEFINITIONS.filter((command) => command.palette).length, 44)
 const preferences = COMMAND_DEFINITIONS.find((command) => command.id === 'app.settings')
 assert.equal(preferences.handler, 'settings')
 assert.equal(preferences.palette, true)
@@ -196,6 +196,15 @@ assert.equal(menuPreferences(reclaimed.overrides), undefined)
 assert.deepEqual(findKeybindingConflicts(getEffectiveKeybindingMap(reclaimed.overrides), 'win32'), [])
 assert.equal(menuPreferences(setCommandKeybindings(reclaimed, 'file.save', []).overrides), 'CmdOrCtrl+S')
 const imageCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'file.exportImage')
+const compareCommand = COMMAND_DEFINITIONS.find((command) => command.id === 'file.compareWindow')
+assert.equal(compareCommand.handler, 'compareWindow')
+assert.equal(compareCommand.palette, true)
+assert.equal(compareCommand.capability, 'comparisonWindow')
+assert.equal(compareCommand.requiresApi, 'openComparison')
+assert.equal(resolveCommandId('compareWindow'), 'file.compareWindow')
+assert.equal(getCommandHandler('file.compareWindow'), 'compareWindow')
+const compareMenu = normalizeMenuKeybindingPayload({ compareWindow: 'CmdOrCtrl+Alt+4' })
+assert.equal(menuAcceleratorFor(compareMenu.keybindings, compareCommand.id), 'CmdOrCtrl+Alt+4')
 assert.equal(imageCommand.handler, 'exportImage')
 assert.equal(imageCommand.palette, true)
 assert.equal(imageCommand.capability, 'htmlExport')
@@ -290,6 +299,7 @@ for (const handler of [
   'save',
   'saveAs',
   'attachFile',
+  'compareWindow',
   'exportPdf',
   'toggleSidebar',
   'toggleOutline',

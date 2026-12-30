@@ -32,6 +32,7 @@ export const LEGACY_COMMAND_ALIASES = {
   fileHistory: 'file.history',
   deletedFiles: 'file.deleted',
   attachFile: 'file.attach',
+  compareWindow: 'file.compareWindow',
   exportPdf: 'file.exportPdf',
   exportHtml: 'file.exportHtml',
   exportImage: 'file.exportImage',
@@ -164,6 +165,18 @@ export const COMMAND_DEFINITIONS = [
     defaultKeybindings: [],
     electronAccelerator: true,
     capability: 'fileAttachments',
+    palette: true
+  },
+  {
+    id: 'file.compareWindow',
+    handler: 'compareWindow',
+    titleKey: 'cmd.compareWindow',
+    category: COMMAND_CATEGORIES.FILE,
+    context: COMMAND_CONTEXTS.DOCUMENT,
+    defaultKeybindings: [],
+    electronAccelerator: true,
+    capability: 'comparisonWindow',
+    requiresApi: 'openComparison',
     palette: true
   },
   {

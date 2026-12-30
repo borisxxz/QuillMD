@@ -12,6 +12,7 @@
 //              administrator password to install)
 
 const VERSION = String.raw`\d+\.\d+\.\d+`
+const MAC_FIELDS = ['minimumMacOSVersion', 'minimumSystemVersion', 'arch']
 
 /**
  * Minimal parser for electron-builder's `latest*.yml`. The files only contain
@@ -33,7 +34,17 @@ export function parseUpdateYaml(text) {
     const pair = line.match(/^\s*([A-Za-z0-9_-]+):\s*(.*?)\s*$/)
     if (!pair) continue
     const [, key, value] = pair
-    if (file && ['sha512', 'size'].includes(key)) {
+    if (MAC_FIELDS.includes(key)) {
+      // Never drop an empty or repeated constraint. Null fails closed at
+      // selection time, while absent fields keep the legacy feed contract.
+      const owner = file || out
+      owner[key] = Object.hasOwn(owner, key) ? null : value.replace(/^(["'])(.*)\1$/, '$2')
+    } else if (/^(?:min(?:imum)?(?:mac|os|system)|arch)/i.test(key)) {
+      // A misspelled requirement must not silently become an unconstrained
+      // legacy package. Unrelated builder fields remain forward-compatible.
+      const owner = file || out
+      owner.minimumMacOSVersion = null
+    } else if (file && ['sha512', 'size'].includes(key)) {
       file[key] = key === 'size' ? Number(value) || 0 : value
     } else if (!file && ['version', 'path', 'sha512', 'size'].includes(key)) {
       out[key] = key === 'size' ? Number(value) || 0 : value
@@ -75,10 +86,44 @@ export function macBundleReplaceable(bundle) {
   return !/\/AppTranslocation\//.test(bundle) && !/^\/Volumes\//.test(bundle)
 }
 
+// macOS product versions (13.0) and Darwin kernel versions (22.0) are
+// separate domains. Never infer either one from the other.
+export function meetsMacMinimum(current, minimum) {
+  const valid = value => typeof value === 'string' && /^[1-9]\d{1,2}(?:\.(?:0|[1-9]\d{0,3})){0,2}$/.test(value)
+  return valid(current) && valid(minimum) && compareVersions(current, minimum) >= 0
+}
+
+export function macUpdateName(version, arch, extension, modern) {
+  return `QuillMD-${version}-${modern ? 'mac13plus-' : ''}${arch}.${extension}`
+}
+
+function pickMacAsset({ assets, version, arch, macWritable, macOSVersion, kernelVersion, manifest = {} }) {
+  if (!['arm64', 'x64'].includes(arch)) return null
+  const compatible = item =>
+    (item.arch === undefined || item.arch === arch) &&
+    (item.minimumMacOSVersion === undefined || meetsMacMinimum(macOSVersion, item.minimumMacOSVersion)) &&
+    (item.minimumSystemVersion === undefined || meetsMacMinimum(kernelVersion, item.minimumSystemVersion))
+  if (!compatible(manifest)) return null
+  for (const modern of [true, false]) {
+    for (const extension of macWritable ? ['zip', 'dmg'] : ['dmg']) {
+      const name = macUpdateName(version, arch, extension, modern)
+      const matches = assets.filter(asset => asset?.name === name)
+      if (matches.length !== 1 || !compatible(matches[0])) continue
+      const [asset] = matches
+      // A new name protects old clients. New clients additionally require
+      // an explicit minimum, even when the filename advertises mac13plus.
+      if (modern && !meetsMacMinimum(asset.minimumMacOSVersion ?? manifest.minimumMacOSVersion, '13')) continue
+      return { asset, mode: extension === 'zip' ? 'install' : 'open' }
+    }
+  }
+  return null
+}
+
 // platform / arch: process.platform / process.arch. linuxPackage: 'deb' |
 // 'pacman' | null (how this copy was installed). macWritable: whether the
 // .app (and its folder) can be replaced.
-export function pickUpdateAsset({ assets = [], version, platform, arch, linuxPackage = null, macWritable = false }) {
+export function pickUpdateAsset({ assets = [], version, platform, arch, linuxPackage = null, macWritable = false,
+  macOSVersion, kernelVersion, manifest }) {
   const v = String(version || '').replace(/^v/i, '').replace(/\./g, '\\.')
   const find = (re) => assets.find((asset) => re.test(asset?.name || ''))
   if (!new RegExp(`^${VERSION}$`).test(String(version || '').replace(/^v/i, ''))) return null
@@ -87,13 +132,7 @@ export function pickUpdateAsset({ assets = [], version, platform, arch, linuxPac
     return asset ? { asset, mode: 'install' } : null
   }
   if (platform === 'darwin') {
-    const suffix = arch === 'arm64' ? '-arm64' : '-x64'
-    if (macWritable) {
-      const zip = find(new RegExp(`^QuillMD-${v}${suffix}\\.zip$`))
-      if (zip) return { asset: zip, mode: 'install' }
-    }
-    const dmg = find(new RegExp(`^QuillMD-${v}${suffix}\\.dmg$`))
-    return dmg ? { asset: dmg, mode: 'open' } : null
+    return pickMacAsset({ assets, version: String(version).replace(/^v/i, ''), arch, macWritable, macOSVersion, kernelVersion, manifest })
   }
   if (platform === 'linux' && arch === 'x64') {
     if (linuxPackage === 'deb') {
@@ -112,6 +151,27 @@ export function pickUpdateAsset({ assets = [], version, platform, arch, linuxPac
 export function plistVersion(xml) {
   const m = String(xml || '').match(/<key>CFBundleShortVersionString<\/key>\s*<string>([^<]+)<\/string>/)
   return m ? m[1].trim() : null
+}
+
+// electron-builder emits an XML Info.plist. A declared requirement must
+// also hold after the verified ZIP is unpacked, before a swap is offered.
+export function macBundleSupportsSystem(xml, macOSVersion, arch) {
+  const global = String(xml).split(/<key>\s*LSMinimumSystemVersion\s*<\/key>/)
+  if (global.length > 2) return false
+  if (global.length === 2 && !meetsMacMinimum(macOSVersion, global[1].match(/^\s*<string>([^<]+)<\/string>/)?.[1])) return false
+  const perArch = String(xml).split(/<key>\s*LSMinimumSystemVersionByArchitecture\s*<\/key>/)
+  if (perArch.length === 1) return true
+  const dictionary = perArch[1].match(/^\s*<dict>([\s\S]*?)<\/dict>/)
+  if (perArch.length !== 2 || !dictionary || !['arm64', 'x64'].includes(arch)) return false
+  const versions = new Map()
+  let body = dictionary[1].trim()
+  while (body) {
+    const pair = body.match(/^<key>(arm64|x86_64)<\/key>\s*<string>([^<]+)<\/string>/)
+    if (!pair || versions.has(pair[1]) || !meetsMacMinimum(pair[2], pair[2])) return false
+    versions.set(pair[1], pair[2])
+    body = body.slice(pair[0].length).trimStart()
+  }
+  return meetsMacMinimum(macOSVersion, versions.get(arch === 'x64' ? 'x86_64' : arch))
 }
 
 // Download sources for a release asset: GitHub itself, then public GitHub
@@ -170,5 +230,20 @@ export function normalizeSha512(value) {
     if (bytes.length === 64) return bytes.toString('hex')
   } catch { /* not base64 */ }
   return ''
+}
+
+export function updateChecksum(asset) {
+  const sha512 = normalizeSha512(asset?.sha512)
+  if (sha512) return { algo: 'sha512', value: sha512 }
+  const sha256 = digestSha256('sha256:' + asset?.sha256)
+  return sha256 ? { algo: 'sha256', value: sha256 } : null
+}
+
+// A successful refresh may change the bytes without changing the version
+// or filename. A cached job is valid only for the exact verified target.
+export function verifiedUpdateMatches(job, version, picked) {
+  if (!job || !picked || job.version !== version || job.mode !== picked.mode || job.name !== picked.asset.name) return false
+  const checksum = updateChecksum(picked.asset)
+  return !!checksum && checksum.algo === job.algo && checksum.value === job.value
 }
 

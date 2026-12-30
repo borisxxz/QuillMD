@@ -15,8 +15,9 @@
 - 两个窗口共用同源 `localStorage`。偏好同步只处理约定字段，按改动合并设置和键位，保留原有设置格式。主题、语言另存 `quillmd.appearance.v1`，设置窗口无需加载文档会话。跨窗编辑同一项时以最后写入为准。离线状态由主进程通知，上传命令、云同步配置、清理历史与更新操作交由主窗口处理。
 - 设置的[命令定义](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/commands/command-definitions.js#L310-L319)与[原生菜单快捷键](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/menu-keybindings.js)沿用上游的 `app.settings`。旧配置中已占用同一组合键的命令优先，避免打开设置时触发另一个动作。
 - 图片导出沿用上游 [HTML 导出流程](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/hooks/useHtmlExport.js)、[预览界面](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/components/html-export/HtmlExportStudio.jsx)、[分片计划](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/shared/export/image-export-plan.js)和[截图流程](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/image-export.js)。独立预览窗口、专用预加载脚本、固定来源快照、本地图片读取范围和分片文件写入校验由本项目实现。原 HTML 导出中心仍可保存 PNG。
-- 目前只有一个文档主窗口。设置和图片预览均为辅助窗口，多文档窗口的会话归属、同一文件编辑冲突和关闭恢复仍待评估。
-- 回归入口为 `npm run test:ui-layout`、`npm run test:text-direction`。桌面构建后可运行 `npm run test:settings-window-ui`、`npm run test:image-preview-ui`、`npm run test:ui-zoom-ui`、`npm run test:text-direction-ui`。
+- 多文档窗口参考上游的[标签转移入口](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/App.jsx#L1436-L1465)和[主进程窗口分发](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/main/windows.js#L742-L760)。QuillMD 先实现独立只读对照窗口，主窗口保留文档编辑、保存、文件监听和会话恢复的唯一权限。每个标签可有一个对照窗口，用标签标识区分同名文件和草稿。将来支持跨窗移动可编辑标签，还需验证写入权限转移、冲突处理和崩溃恢复。
+- 每个对照窗口使用单独的临时会话与预加载脚本，只接收文字快照和显示所需的少量字段。原始文本按 UTF-8 限制为 16 MiB，超出时拒绝打开或更新，不会截断原文。阅读模式只排版有限的 Markdown 元素，链接和附件均不会打开。文档标签关闭后，旧快照可读但不能再关联到其他文档。主窗口重载或退出时回收对照窗口。菜单的关闭、查找和缩放操作只发往当前窗口。
+- 回归入口为 `npm run test:ui-layout`、`npm run test:compare`、`npm run test:update-runtime-compat` 和 `npm run test:text-direction`。桌面构建后可运行 `npm run test:compare-window-ui`、`npm run test:settings-window-ui`、`npm run test:image-preview-ui`、`npm run test:ui-zoom-ui`、`npm run test:text-direction-ui`。
 - 桌面大纲的反向引用是本地扩展。参照 [HorseMD 的文字节点处理及同名路径解析](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/wiki-links.js) 与[工作区范围](https://github.com/BND-1/horseMD/blob/24c33cc18bc333630e1405973429e1463d83f152/src/renderer/src/lib/wiki-files.js)，仅在用户展开后查找，未启用工作区外的相邻目录扫描。键盘、焦点和触控尺寸参考 [UI UX Pro Max](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/tree/c5bf3c9af7498dd38ffc0cf74b3c244208d42ea6)。通过 `npm run test:filesystem`、`npm run test:editor-input` 核对文件和链接解析，桌面构建后运行 `npm run test:wiki-ui` 验证跳转与原文保护。
 - 本轮保留 Electron 34、应用版本和原更新通道。终端、账号或加密同步仍需单独评估权限、严格离线和已有云端数据兼容性。
 
@@ -26,7 +27,9 @@
 
 QuillMD 0.0.6 的 [更新器](./src/main/updater.js)把架构与应用目录可写状态 `macWritable` 交给[更新包选择逻辑](./src/main/update-core.js)。它不会先检查 macOS 版本。旧客户端可能跳过中间版本，直接选择基于 Electron 45 的新包。在包中声明 `minimumSystemVersion` 或只在中间版本增加拦截，仍有可能让旧系统替换掉原本能运行的应用。
 
-升级前需要完成以下验证。
+开发版已为新旧 macOS 安装包划分不同的文件名。更新器按架构、macOS 产品版本和 Darwin 内核版本分别判断兼容性，并在替换前核对应用包的系统要求。默认更新通道及现有清单格式保持不变。详见[macOS 更新兼容说明](./docs/macos-update-compatibility.md)。
+
+切换实际发布包前仍需要完成以下验证。
 
 1. 为仍支持旧系统的安装包与新运行时安装包分流，确保旧客户端按原有规则只能取得可用版本。覆盖从 0.0.6 跳过中间版本直接更新的路径。
 2. 在下载和替换前校验最低系统版本。无法确认兼容时拒绝安装，保留原应用并提供兼容版本入口。验证启动失败后的回退、用户数据和未保存文档恢复。

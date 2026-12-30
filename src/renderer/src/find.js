@@ -256,7 +256,7 @@ function textNodeIntervalInRange(node, range) {
   return [Math.min(from, to), Math.max(from, to)]
 }
 
-function buildTextIndex(root, clampRange) {
+export function buildTextIndex(root, clampRange) {
   const spans = []
   let text = ''
   let lastBlock
