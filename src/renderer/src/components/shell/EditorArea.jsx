@@ -31,6 +31,7 @@ const editorChunkFallback = (
 )
 
 export default function EditorArea({
+  onWikiLink,
   tabs,
   activeId,
   splitId,
@@ -288,6 +289,7 @@ export default function EditorArea({
                 tabId={`${tab.id}:${tab.reloadNonce}`}
                 initialContent={tab.content}
                 docPath={tab.path}
+                onWikiLink={onWikiLink}
                 imageUploadCommand={imageUploadCommand}
                 spellcheck={spellcheck}
                 inlineMathDeleteMode={inlineMathDeleteMode}

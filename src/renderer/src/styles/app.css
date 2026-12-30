@@ -8772,3 +8772,8 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .milkdown .ProseMirror :is(th, td).hm-cell-start {
   text-align: start !important;
 }
+
+.ProseMirror .hm-wiki-text {
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+}

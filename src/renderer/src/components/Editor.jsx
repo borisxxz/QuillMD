@@ -203,6 +203,7 @@ const fitVectorLightboxImage = (event) => {
 
 export default function Editor({
   initialContent,
+  onWikiLink,
   docPath,
   imageUploadCommand,
   spellcheck,
@@ -222,6 +223,8 @@ export default function Editor({
   const { t } = useI18n()
   const tRef = useRef(t)
   tRef.current = t
+  const wikiRef = useRef(null)
+  wikiRef.current = (target, root) => onWikiLink?.(target, docPath, root)
   // Live mirror of the image-host upload command, read at upload time (the Crepe
   // onUpload callback is registered once at create but always uses the latest).
   const uploadCmdRef = useRef(imageUploadCommand)
@@ -2043,6 +2046,7 @@ export default function Editor({
         return normalized
       })(),
       getDocDir: () => dirOf(docPath),
+      onWikiLink: (target, root) => wikiRef.current(target, root),
       getT: (key) => tRef.current(key),
       persistImage,
       notify: fireToast,
