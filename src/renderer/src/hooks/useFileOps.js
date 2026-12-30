@@ -160,6 +160,7 @@ export function useFileOps({
       setActiveId(lastId)
       setHome(false)
     }
+    return lastId
   }, [tabsRef, setTabs, setActiveId, setHome, setRecents, tRef])
 
   const newTab = useCallback(() => {

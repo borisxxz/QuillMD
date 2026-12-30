@@ -1,4 +1,4 @@
-import { splitWikiTarget, workspaceWikiPath } from './lib/wiki-links.js'
+import { useWikiNavigation } from './hooks/useWikiNavigation.js'
 import { useWheelFontSize } from './hooks/useWheelFontSize.js'
 import { setCodeBlockWrap } from './lib/code-wrap.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -954,17 +954,9 @@ export default function App() {
   })
   richLoadingRef.current = !!activeId && richLoadingIds.has(activeId)
 
-  const openWikiLink = (target, from, root) => {
-    const { path, anchor } = splitWikiTarget(target)
-    const hit = path ? workspaceWikiPath(path, from, [...tabsRef.current, ...files]) : from
-    if (path && !hit) return fireToast(t('wiki.notFound'))
-    if (hit !== from) return openPaths([hit])
-    if (!anchor) return
-    const heading = [...root.querySelectorAll('h1,h2,h3,h4,h5,h6')].find((el) => el.textContent.trim() === anchor)
-    if (heading) heading.scrollIntoView({ block: 'center' })
-    else fireToast(t('wiki.noHeading'))
-  }
-
+  const openWikiLink = useWikiNavigation({
+    activeId, home, editorHosts, sourceTextareas, tabsRef, files, openPaths, fireToast, t
+  })
 
   // Issue #82: move a sibling heading together with all of its descendants.
   // The move operates on raw Markdown ranges, so unsupported node views and
