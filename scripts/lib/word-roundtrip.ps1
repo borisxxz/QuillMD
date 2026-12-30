@@ -38,8 +38,11 @@ try {
             @($copy, $false, $reopen, $false, $none, $none, $none, $none, $none, $none, $none, $false, $false))
         try {
             if ($doc.ReadOnly -ne $reopen) { throw 'Unexpected Word access mode' }
-            if ($doc.Tables.Count -ne 2) { throw 'Expected two tables' }
+            if ($doc.Tables.Count -ne 3) { throw 'Expected three tables' }
             $doc.Repaginate()
+            $middle = $doc.Tables.Item(3).Cell(2, 2).Range
+            $prefix = if ($reopen) { 'EDIT-' } else { '' }
+            if ($middle.Text -cne "${prefix}ZB1`rZC1`r`a") { throw 'Unexpected merged paragraphs in table 3' }
             $cell = $doc.Tables.Item(1).Cell(2, 1).Range
             if ($cell.InlineShapes.Count -ne 1 -or $cell.OMaths.Count -ne 1) {
                 throw 'Expected an embedded image and an equation in the merged cell'
@@ -65,6 +68,7 @@ try {
             if ($reopen) {
                 if (!$cell.Text.StartsWith('EDIT-')) { throw 'Edit was not persisted' }
             } else {
+                $middle.InsertBefore('EDIT-')
                 $cell.InsertBefore('EDIT-')
                 $doc.RemovePersonalInformation = $true
                 $doc.Save()

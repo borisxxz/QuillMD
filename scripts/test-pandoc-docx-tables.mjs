@@ -6,6 +6,7 @@ import { buildPandocArgs } from '../src/main/pandoc-core.js'
 import { writeWordDocument } from '../src/main/pandoc-docx-tables.js'
 import { writePandocOutput } from '../src/main/pandoc-output.js'
 import { serializeTableMetaComment } from '../src/renderer/src/lib/table-layout.js'
+import { checkMergedColumns, columnMarker, columnRows } from './lib/word-merged-columns.mjs'
 
 const attrs = ['', [], []]
 const align = { t: 'AlignDefault' }
@@ -58,6 +59,15 @@ assert.deepEqual(second[1], [])
 assert.deepEqual(third, row('003', 'A & B', 'C'))
 assert.deepEqual(output[2], table())
 assert.equal(buildPandocArgs({ outputPath: 'result.docx', fromJson: true })[0], '--from=json')
+
+const [titles, ...data] = columnRows.map(values => row(...values))
+const allMerged = { t: 'Table', c: [
+  attrs, [null, []], columnRows[0].map(() => [align, { t: 'ColWidthDefault' }]),
+  [attrs, [titles]], [[attrs, 0, [], data]], [attrs, []]
+] }
+const columnsResult = await convert([raw(columnMarker), allMerged])
+assert.equal(columnsResult.result.tableMergeFallback, false)
+checkMergedColumns(columnsResult.output[1].c)
 
 // Reject complete invalid sets and keep valid neighbouring tables independent.
 const invalid = [

@@ -50,6 +50,8 @@ ELECTRON_BUILDER_BINARIES_MIRROR=https://npmmirror.com/mirrors/electron-builder-
 
 第一张表特意保留了一行无合并的单元格。实测 Word 16.0 在保存时可能折叠整张表中从未分开的两列，导致底层网格列数变化。保留完整行后，可以逐格核对导出和保存后的跨行、跨列范围。
 
+第三张表从表头到最后一行都合并中间两列。原始 DOCX 必须保留四列网格，Word 另存后允许折叠为三列。每行始终有三个可见单元格，中间格按顺序保留两个独立段落，左右邻格的文字保持原位。副本第二行的中间格应以 `EDIT-ZB1` 开头。两份 PDF 都应包含全部 12 个标记，每个只出现一次。`test:pandoc-docx-tables-ui` 还会单独导出这张表，`test:document-export` 在无 Word 和 Pandoc 的环境中核对同一样本的转换结果。
+
 ### 打包配置（package.json → build）
 
 桌面端 PDF 预览的 `components/pdf-export/pdf-js.js` 在构建时引入 PDF.js 和工作线程，由 Vite 打包这两个资源。移动端由 `App.jsx` 的 `__MOBILE_BUILD__` 分支排除 PDF 导出中心。`pdfjs-dist` 保留为开发依赖，供构建和 Node 端 PDF 测试使用。这样 electron-builder 不会再从生产依赖树打入它可选的 Node 画布二进制。跨架构打包时，应检查两个 macOS 安装包各自的原生组件，并确认预览能显示页面。

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 import { pressKey, typeTextLikeUser } from './lib/human-input.mjs'
+import { checkMergedColumns, columnMarker, columnRows } from './lib/word-merged-columns.mjs'
 import { serializeTableMetaComment } from '../src/renderer/src/lib/table-layout.js'
 import { serializeImageHtml } from '../src/shared/image-layout.js'
 import { PAGE_BREAK_HTML } from '../src/shared/word-layout.js'
@@ -25,6 +26,8 @@ const source = [
   '| 001 | **铝合金** | 甲\\|乙 |', '| 002 | 铜片 | 常温 |', '| 003 | 散热器 | 复测 |',
   '', '结尾保留。', ''
 ].join('\n')
+const [columnHead, ...columnBody] = columnRows.map(row => '| ' + row.join(' | ') + ' |')
+const mergedColumns = [columnMarker, '', columnHead, '| --- | --- | --- | --- |', ...columnBody]
 
 async function waitFor(check, label) {
   for (let n = 0; n < 180; n++) {
@@ -171,6 +174,15 @@ async function testEditor() {
   await writeFile(note, source.replace(marker, serializeTableMetaComment({ merges: [{ r: 1, c: 0, rs: 7, cs: 2 }] })))
   await open(2)
   await exportWord('回退 表格.docx', false)
+  await stopBuiltElectron(app)
+  await writeFile(note, [...mergedColumns, '', '结尾保留。', ''].join('\n'))
+  await open(7)
+  const file = await exportFromMenu('逐行合并.docx')
+  const { blocks } = JSON.parse(invoke('-f', 'docx', '-t', 'json', file))
+  assert.deepEqual(blocks.map(block => block.t), ['Table', 'Para'])
+  checkMergedColumns(blocks[0].c)
+  assert.equal(textRuns(blocks[1]).join(''), '结尾保留。')
+  console.log('PASS', version, 'all rows merge the same columns, both neighbours and each paragraph preserved')
   console.log('PASS', version, 'Word cells, rich save/reopen, preserved source and visible grid fallback')
 }
 
@@ -292,8 +304,10 @@ function checkWordTables(file, edited, count) {
   assert.deepEqual(media.map(block => textRuns(block).join('')), ['首图', '次图'])
   assert.ok(doc.blocks.some(block => textRuns(block).join('') === layoutCaption.replaceAll(' ', '')))
   const tables = doc.blocks.filter(block => block.t === 'Table').map(block => block.c)
-  assert.equal(tables.length, 2)
-  const [short, long] = tables
+  assert.equal(tables.length, 3)
+  const [short, long, merged] = tables
+  checkMergedColumns(merged, edited)
+  console.log('PASS', edited ? 'Word copy' : 'original DOCX', merged[2].length, 'grid columns, 3 cells per row')
   const rows = [...short[3][1], ...short[4][0][3]].map(row => row[1])
   assert.deepEqual(rows.map(row => row.map(cell => cell.slice(2, 4))), [
     [[1, 2], [1, 1], [1, 1]], [[2, 2], [2, 1], [1, 1]], [[1, 1]],
@@ -335,6 +349,7 @@ async function checkWordPages(file, count) {
     }
     assert.ok(sections[0].includes('SECTIONONE'))
     assert.ok(sections[1].includes('SECTIONTWO'), 'missing explicit page break')
+    assert.deepEqual((sections.join('').match(/Z[A-D]\d/g) || []).sort(), columnRows.flat().sort())
     assert.ok(pages.filter(labels => labels.some(label => label.startsWith('G'))).length > 1)
     for (const prefix of ['G', 'L', 'R']) {
       assert.deepEqual(pages.flat().filter(label => label.startsWith(prefix)),
@@ -365,7 +380,8 @@ async function testWord() {
     // HTML block. Both the break and the text must reach the printed page.
     '', 'SECTIONONE', '', PAGE_BREAK_HTML, 'SECTIONTWO',
     '', '## 连续记录', '', mark({ r: 1, c: 0, rs: lines.length, cs: 1 }), '',
-    '| 组号 | 左列 | 右列 |', '| --- | --- | --- |', ...lines, '', '结尾保留。', ''
+    '| 组号 | 左列 | 右列 |', '| --- | --- | --- |', ...lines,
+    '', '## 逐行合并', '', ...mergedColumns, '', '结尾保留。', ''
   ].join('\n')
   await copyFile(new URL('../build/icons/48x48.png', import.meta.url), join(root, 'sample.png'))
   await copyFile(join(root, 'sample.png'), join(root, layoutPath))
