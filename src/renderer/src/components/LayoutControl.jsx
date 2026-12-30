@@ -8,6 +8,7 @@ import { Icon } from './icons.jsx'
 import { useI18n } from '../i18n.jsx'
 import { usePopover } from '../hooks/usePopover.js'
 import AdjustGroup from './ui/AdjustGroup.jsx'
+import TextDirectionControl from './TextDirectionControl.jsx'
 import {
   PAGE_WIDTH_PRESETS,
   PAGE_WIDTH_MIN,
@@ -35,6 +36,7 @@ import {
 // ./ui/AdjustGroup.jsx — the Settings page reuses the same component.
 
 export default function LayoutControl({
+  directionTab,
   fontSize,
   onSetFontSize,
   lineHeight,
@@ -65,11 +67,17 @@ export default function LayoutControl({
     // hm-pagewidth lets mobile hide this via CSS (mobile forces full width and
     // sets font size in the "more" sheet).
     <div className="block-switch hm-pagewidth hm-layout" ref={ref}>
-      <button className="status-btn" onClick={() => setOpen((v) => !v)} title={t('settings.layout')}>
+      <button className="status-btn" onClick={() => setOpen((v) => !v)} title={t('settings.layout')} aria-expanded={open}>
         <Icon name="settings" size={14} /> {t('settings.layoutLabel')}
       </button>
       {open && (
         <div className="hm-pop hm-width-pop hm-layout-pop">
+          {directionTab && (
+            <>
+              <TextDirectionControl tab={directionTab} />
+              <div className="hm-pop-sep" />
+            </>
+          )}
           <AdjustGroup
             title={t('settings.fontSize')}
             valueLabel={fontSize + ' px'}

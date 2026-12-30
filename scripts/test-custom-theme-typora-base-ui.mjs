@@ -5,12 +5,13 @@
 // styles. This fixture mirrors LapisCV's structure and checks the rendered
 // result through the real theme picker, plus that the file stays untouched.
 import assert from 'node:assert/strict'
-import { copyFile, mkdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 
-const root = `/tmp/horsemd-theme-typora-base-${process.pid}`
+const root = await mkdtemp(join(tmpdir(), 'quill-theme-typora-base-'))
 const port = Number(process.env.CDP_PORT || 16120 + (process.pid % 40))
 const waitFor = async (check, message, attempts = 200) => {
   for (let index = 0; index < attempts; index += 1) {
@@ -38,6 +39,10 @@ const doc = [
 const theme = [
   '@import "lapis-like/styles/main.css";',
   ':root { --lapis-accent: rgb(72, 112, 173); }',
+  'body { --lapis-page: paper; }',
+  '#write { --lapis-write: document; }',
+  '#write p { --lapis-paragraph: paragraph; }',
+  '.app { --lapis-app: forbidden; }',
   "@font-face { font-family: 'HM Theme Icon'; src: url('lapis-like/fonts/icon.woff2?t=1727014108932') format('woff2'); }",
   '@media screen { #write { padding-left: 20mm; padding-right: 20mm; box-shadow: 0 0 4mm 0 #a7bbc969; } }'
 ].join('\n')
@@ -65,10 +70,10 @@ const pickTheme = async (app, name) => {
   assert.ok(clicked, `theme ${name} not in the picker`)
 }
 
-await rm(root, { recursive: true, force: true })
 const profileDir = join(root, 'profile')
 const themes = join(profileDir, 'themes')
 await mkdir(join(themes, 'lapis-like', 'styles'), { recursive: true })
+await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
 await mkdir(join(themes, 'lapis-like', 'fonts'), { recursive: true })
 await writeFile(join(themes, 'lapis-like.css'), theme)
 await writeFile(join(themes, 'lapis-like', 'styles', 'main.css'), main)
@@ -113,6 +118,12 @@ try {
       writePaddingLeft: parseFloat(getComputedStyle(ed).paddingLeft),
       defaultBg: document.body.classList.contains('hm-theme-default-bg'),
       pageBg: getComputedStyle(ed.closest('.editor-scroll')).backgroundColor,
+      pageVar: getComputedStyle(ed).getPropertyValue('--lapis-page').trim(),
+      writeVar: getComputedStyle(ed).getPropertyValue('--lapis-write').trim(),
+      paragraphVar: getComputedStyle(ed.querySelector('p')).getPropertyValue('--lapis-paragraph').trim(),
+      leaked: [document.documentElement, document.body, document.querySelector('.app')].some((el) =>
+        ['accent', 'page', 'write', 'paragraph', 'app'].some((key) =>
+          getComputedStyle(el).getPropertyValue('--lapis-' + key).trim())),
       iconFont: [...document.fonts].some((face) => face.family.replace(/["']/g, '') === 'HM Theme Icon' && face.status === 'loaded'),
       chromeLetterSpacing: button ? getComputedStyle(button).letterSpacing : 'normal',
       dirty: Boolean(document.querySelector('.tab.active .tab-dirty, .tab.active.dirty'))
@@ -120,6 +131,10 @@ try {
   })()`)
   console.log(JSON.stringify(state))
   assert.equal(state.h1Align, 'center', 'imported h1 rule')
+  assert.equal(state.pageVar, 'paper', 'body maps to the document root')
+  assert.equal(state.writeVar, 'document', '#write matches its own scope root')
+  assert.equal(state.paragraphVar, 'paragraph', '#write p matches paragraphs within the scope')
+  assert.equal(state.leaked, false, 'theme declarations cannot alter the application')
   assert.ok(state.avatarLoaded && !state.avatarText, 'raw <img> renders (relative src resolved), not as text')
   assert.equal(state.avatarFloat, 'right', 'img[alt="avatar"] styled by the theme')
   assert.equal(state.entryDisplay, 'flex', 'div[alt="entry-title"] keeps its alt attribute and theme layout')
@@ -135,9 +150,10 @@ try {
 
   await pickTheme(app, 'dark-bg.css')
   await waitFor(() => app.evaluate(`getComputedStyle(${editor}.querySelector('h2')).color === 'rgb(200, 10, 10)'`), 'second theme did not apply')
-  const dark = await app.evaluate(`({ defaultBg: document.body.classList.contains('hm-theme-default-bg'), pageBg: getComputedStyle(document.body).backgroundColor })`)
+  const dark = await app.evaluate(`({ defaultBg: document.body.classList.contains('hm-theme-default-bg'), pageBg: getComputedStyle(${editor}).backgroundColor, shell: getComputedStyle(document.body).backgroundColor })`)
   assert.equal(dark.defaultBg, false, 'a theme with its own body background keeps it')
-  assert.equal(dark.pageBg, 'rgb(54, 59, 64)', 'theme body background shows')
+  assert.equal(dark.pageBg, 'rgb(54, 59, 64)', 'theme body background applies within the document')
+  assert.notEqual(dark.shell, dark.pageBg, 'theme body background cannot recolor the app shell')
 
   assert.equal(await readFile(file, 'utf8'), doc, 'file on disk unchanged')
   const toasts = await app.evaluate(`[...document.querySelectorAll('.toast, .hm-toast')].map((node) => node.textContent).join(' | ')`)

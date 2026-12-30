@@ -1,0 +1,65 @@
+.theme-import {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.theme-import-actions,
+.theme-import-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  align-items: center;
+  margin-top: 8px;
+}
+.theme-import button {
+  min-height: 34px;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.theme-import button:not(.settings-link-btn) {
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.theme-import button:focus-visible {
+  outline: 2px solid var(--accent-strong);
+  outline-offset: 2px;
+}
+.theme-import button.theme-import-add,
+.theme-import button[aria-pressed="true"],
+.theme-import button:not(:disabled):hover {
+  background: var(--accent-soft);
+  border-color: var(--accent-strong);
+}
+.theme-import-row .theme-import-choice {
+  flex: 1 1 160px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: space-between;
+  text-align: start;
+}
+.theme-import-choice strong {
+  flex: none;
+  font-size: 12px;
+}
+.theme-import button:disabled {
+  opacity: .7;
+  cursor: wait;
+}
+.theme-import-status:not(:empty) {
+  margin-top: 8px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.theme-import-status[data-error="true"] {
+  border-inline-start: 3px solid var(--danger, currentColor);
+  padding-inline-start: 8px;
+}

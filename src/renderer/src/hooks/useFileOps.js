@@ -27,6 +27,7 @@ import {
 import { fireToast } from '../ui.js'
 import { syncReportAction } from '../lib/sync-diagnostics.js'
 import { getSavedDocPosition } from '../lib/doc-positions.js'
+import { documentDirections } from '../lib/document-directions.js'
 import { mapOffsetThroughChange } from '../lib/offset-through-change.js'
 import { mergeText } from '../lib/three-way-merge.js'
 import { saveSourceSyncRecovery } from '../lib/source-sync-recovery.js'
@@ -276,6 +277,7 @@ export function useFileOps({
         if (timer) clearTimeout(timer)
         liveTimersRef.current.delete(id)
         liveContentRef.current.delete(id)
+        documentDirections.forgetDraft(id)
         const idx = prev.findIndex((x) => x.id === id)
         const next = prev.filter((x) => x.id !== id)
         setActiveId((cur) => {
@@ -312,6 +314,7 @@ export function useFileOps({
     const newPath = joinPath(dirName(tab.path), name)
     try {
       await window.api.rename(tab.path, newPath)
+      documentDirections.moved(tab.path, newPath)
       setTabs((prev) => prev.map((t) => (t.id === id ? { ...t, path: newPath, title: name } : t)))
       bumpRefresh()
     } catch (e) {
@@ -328,6 +331,7 @@ export function useFileOps({
   // old path, so a later save recreated the file under its old name.
   const retargetTabs = useCallback((oldPath, newPath) => {
     if (!oldPath || !newPath) return
+    documentDirections.moved(oldPath, newPath)
     const from = oldPath.replace(/\\/g, '/').replace(/\/+$/, '')
     const apply = (list) => {
       let changed = false
@@ -497,6 +501,7 @@ export function useFileOps({
       )
       if (result?.conflict) return { conflict: result.conflict }
       const { mtimeMs } = result
+      if (targetPath !== tab.path) documentDirections.saved(tab, targetPath)
       // Mark exactly the bytes that were written as saved. Typing that landed
       // while the write was in flight must keep the tab dirty, so never adopt
       // the newer `t.content` as savedContent. Mirror into tabsRef first so a

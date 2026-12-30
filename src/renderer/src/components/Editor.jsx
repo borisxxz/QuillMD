@@ -39,6 +39,8 @@ import { REVIEW_KINDS } from './editor-review.js'
 import { createEditorApi } from './editor-api.js'
 import { useEditorLightboxControls } from './editor-lightbox.js'
 import { applyImageText, createConfiguredCrepe } from './editor-crepe-setup.js'
+import { applyTextDirection } from './editor-text-direction.js'
+import TextDirectionControl from './TextDirectionControl.jsx'
 import { dirOf } from './editor-images.js'
 import { mountEditorDomBindings } from './editor-dom-bindings.js'
 import { mountEditorInputTrace, traceEditorEvent } from './editor-input-trace.js'
@@ -205,6 +207,8 @@ export default function Editor({
   initialContent,
   onWikiLink,
   docPath,
+  directionTab,
+  direction = 'auto',
   imageUploadCommand,
   spellcheck,
   inlineMathDeleteMode,
@@ -262,6 +266,12 @@ export default function Editor({
   const apiRef = useRef(null)
   const crepeRef = useRef(null)
   const lastBlockRef = useRef(null)
+  // Crepe may still be loading when the active document's choice changes.
+  const directionRef = useRef(direction)
+  directionRef.current = direction
+  useEffect(() => {
+    applyTextDirection(viewRef.current, direction)
+  }, [direction])
   // Re-apply the spellcheck attribute when the pref changes after mount (the
   // initial value is set during create above).
   useEffect(() => {
@@ -4177,6 +4187,7 @@ export default function Editor({
           view = crepe.editor?.view
         }
         viewRef.current = view
+        applyTextDirection(view, directionRef.current)
 
         // Issue #10 (belt-and-suspenders): guarantee the inline-code mark is
         // non-inclusive on the live schema, in case Crepe's plugin order left the
@@ -4904,8 +4915,9 @@ export default function Editor({
           <div className="menu-backdrop" onMouseDown={() => setCtxMenu(null)} onContextMenu={(e) => { e.preventDefault(); setCtxMenu(null) }} />
           <div className={`block-ctxmenu${ctxMenu.x > window.innerWidth - 410 ? ' block-ctxmenu-submenus-left' : ''}`} style={{
             left: Math.min(ctxMenu.x, window.innerWidth - 210),
-            top: Math.max(8, Math.min(ctxMenu.y, window.innerHeight - 360))
+            top: Math.max(8, Math.min(ctxMenu.y, window.innerHeight - 404))
           }}>
+            <TextDirectionControl tab={directionTab} onPick={() => setCtxMenu(null)} />
             <button
               className="block-menu-item"
               data-context-copy

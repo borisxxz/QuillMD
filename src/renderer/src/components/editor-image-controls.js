@@ -14,6 +14,10 @@ import {
 } from '../../../shared/image-layout.js'
 import { isRelativePath, resolveToFileUrl } from './editor-images.js'
 
+// Image CSS compensates page zoom. Convert client rectangles and drag
+// deltas back to the unscaled dimensions stored in Markdown / HTML.
+const documentScale = () => Number(document.documentElement.style.getPropertyValue('--hm-ui-zoom')) || 1
+
 const HANDLES = ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w']
 const RADIUS_CYCLE = [0, 8, 16, 999]
 
@@ -137,8 +141,8 @@ function buildImageToolbar({ layout, imgEl, onChange, onReset, getT }) {
   bar.appendChild(sep())
 
   // Numeric W x H inputs + aspect lock toggle
-  const curW = dimensionToPxNumber(layout.width) || Math.round(imgEl?.getBoundingClientRect().width || imgEl?.naturalWidth || 0)
-  const curH = dimensionToPxNumber(layout.height) || Math.round(imgEl?.getBoundingClientRect().height || imgEl?.naturalHeight || 0)
+  const curW = dimensionToPxNumber(layout.width) || Math.round(imgEl?.getBoundingClientRect().width * documentScale() || imgEl?.naturalWidth || 0)
+  const curH = dimensionToPxNumber(layout.height) || Math.round(imgEl?.getBoundingClientRect().height * documentScale() || imgEl?.naturalHeight || 0)
   const naturalRatio =
     imgEl?.naturalWidth > 0 && imgEl?.naturalHeight > 0
       ? imgEl.naturalWidth / imgEl.naturalHeight
@@ -221,8 +225,8 @@ function buildImageToolbar({ layout, imgEl, onChange, onReset, getT }) {
           onChange({ ...layout, aspectLocked: true, height: '' })
         } else {
           const rect = imgEl?.getBoundingClientRect()
-          const rw = dimensionToPxNumber(layout.width) || Math.round(rect?.width || 300)
-          const rh = Math.round(rect?.height || rw / naturalRatio)
+          const rw = dimensionToPxNumber(layout.width) || Math.round(rect?.width * documentScale() || 300)
+          const rh = Math.round(rect?.height * documentScale() || rw / naturalRatio)
           onChange({ ...layout, aspectLocked: false, width: `${rw}px`, height: `${rh}px` })
         }
       },
@@ -504,13 +508,14 @@ export function renderManagedImageNodeView(value, view, getPos, options = {}) {
       e.preventDefault()
       e.stopPropagation()
       const rect = img.getBoundingClientRect()
-      const startW = rect.width || img.naturalWidth || 240
-      const startH = rect.height || img.naturalHeight || 160
+      const scale = documentScale()
+      const startW = rect.width * scale || img.naturalWidth || 240
+      const startH = rect.height * scale || img.naturalHeight || 160
       const naturalRatio =
         img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : startW / startH
       const startX = e.clientX
       const startY = e.clientY
-      const containerW = Math.max(200, view.dom.clientWidth - 24)
+      const containerW = Math.max(200, view.dom.clientWidth * scale - 24)
       let latest = { width: Math.round(startW), height: Math.round(startH) }
       let lastLocked = layout.aspectLocked
 
@@ -525,8 +530,8 @@ export function renderManagedImageNodeView(value, view, getPos, options = {}) {
           handle: h,
           startWidth: startW,
           startHeight: startH,
-          dx: ev.clientX - startX,
-          dy: ev.clientY - startY,
+          dx: (ev.clientX - startX) * scale,
+          dy: (ev.clientY - startY) * scale,
           aspectLocked: locked,
           naturalRatio,
           maxWidth: Math.max(containerW, 1400)
@@ -772,13 +777,14 @@ export function mountPlainImageLayoutControls({ host, getView, onEdit, canEdit, 
         ev.preventDefault()
         ev.stopPropagation()
         const rect = img.getBoundingClientRect()
-        const startW = rect.width || img.naturalWidth || 240
-        const startH = rect.height || img.naturalHeight || 160
+        const scale = documentScale()
+        const startW = rect.width * scale || img.naturalWidth || 240
+        const startH = rect.height * scale || img.naturalHeight || 160
         const naturalRatio =
           img.naturalWidth > 0 && img.naturalHeight > 0 ? img.naturalWidth / img.naturalHeight : startW / startH
         const startX = ev.clientX
         const startY = ev.clientY
-        const maxW = Math.max(view.dom.clientWidth - 24, 1400)
+        const maxW = Math.max(view.dom.clientWidth * scale - 24, 1400)
         let latest = { width: Math.round(startW), height: Math.round(startH) }
         let lastLocked = true
         badge.hidden = false
@@ -789,14 +795,14 @@ export function mountPlainImageLayoutControls({ host, getView, onEdit, canEdit, 
             handle: h,
             startWidth: startW,
             startHeight: startH,
-            dx: me.clientX - startX,
-            dy: me.clientY - startY,
+            dx: (me.clientX - startX) * scale,
+            dy: (me.clientY - startY) * scale,
             aspectLocked: lastLocked,
             naturalRatio,
             maxWidth: maxW
           })
-          overlay.style.width = `${latest.width}px`
-          overlay.style.height = `${latest.height}px`
+          overlay.style.width = `${latest.width / scale}px`
+          overlay.style.height = `${latest.height / scale}px`
           const ratioStr = (latest.width / Math.max(1, latest.height)).toFixed(2)
           badge.textContent = `${latest.width} × ${latest.height} px · ${ratioStr}:1${lastLocked ? '' : ' (自由)'}`
         }

@@ -38,9 +38,12 @@ import SyncReportDialog from './components/SyncReportDialog.jsx'
 import HistoryDialog from './components/HistoryDialog.jsx'
 import DeletedFilesDialog from './components/DeletedFilesDialog.jsx'
 import { historySupported, openDeletedFiles, openFileHistory } from './lib/history-ui.js'
+import { stepUiZoom } from '../../shared/ui-zoom.js'
 import {
   loadSettings,
   saveSettings,
+  observeUiZoom,
+  applyUiZoom,
   applyPageWidth,
   applyFontSize,
   applySourceFontOffset,
@@ -435,6 +438,20 @@ export default function App() {
   }, [effectiveTheme])
 
   // ----------------------------- settings ---------------------------------
+  const previousSettings = useRef(null)
+  useEffect(() => {
+    if (!window.api?.capabilities?.uiZoom) return
+    return observeUiZoom((uiZoom) => {
+      setSettings((prev) => prev.uiZoom === uiZoom ? prev : { ...prev, uiZoom })
+    })
+  }, [])
+  useEffect(() => {
+    applyUiZoom(settings.uiZoom)
+  }, [settings.uiZoom])
+  useEffect(() => window.api?.onUiZoomStep?.((direction) => {
+    setSettings((prev) => ({ ...prev, uiZoom: stepUiZoom(prev.uiZoom, direction) }))
+  }), [])
+
   // Apply the editor page width live, and persist any settings change.
   useEffect(() => {
     applyPageWidth(settings.pageWidth)
@@ -481,7 +498,8 @@ export default function App() {
     applyUserCss(settings.userCssSnippets)
   }, [settings.userCssSnippets])
   useEffect(() => {
-    saveSettings(settings)
+    saveSettings(settings, previousSettings.current)
+    previousSettings.current = settings
   }, [settings])
   // Local version history: main prunes by the retention the user picked.
   useEffect(() => {
@@ -500,11 +518,20 @@ export default function App() {
   })
 
   // ----------------------------- custom themes ----------------------------
+  const themeScan = useRef(0)
   const refreshThemes = useCallback(() => {
-    window.api.themesList?.().then(setCustomThemes).catch(() => {})
+    const scan = ++themeScan.current
+    return window.api.themesList?.().then((entries) => {
+      if (scan === themeScan.current) setCustomThemes(entries)
+      return true
+    }).catch(() => false)
   }, [])
   useEffect(() => {
     refreshThemes()
+    return window.api.onThemesChanged?.(({ removed } = {}) => {
+      if (removed) setCustomTheme((file) => file === removed ? null : file)
+      refreshThemes()
+    })
   }, [refreshThemes])
   // Imported third-party themes are a manual mode choice. System mode always
   // applies its explicit built-in light/dark pair; user CSS snippets remain
@@ -527,7 +554,8 @@ export default function App() {
     return () => {
       alive = false
     }
-  }, [effectiveCustomTheme])
+  // A refresh also reloads a hand-edited CSS file or clears a removed one.
+  }, [effectiveCustomTheme, customThemes])
   // Picking a built-in theme clears any custom overlay; picking a custom one
   // keeps the built-in as the base (chrome + light/dark).
   const pickBuiltinTheme = useCallback((id) => {
@@ -1709,6 +1737,8 @@ export default function App() {
               customThemes={customThemes}
               customTheme={effectiveCustomTheme}
               onPickCustom={pickCustomTheme}
+              onRefreshThemes={refreshThemes}
+              onForgetTheme={(removed) => setCustomTheme((file) => file === removed ? null : file)}
               onOpenThemesFolder={() => window.api.themesReveal?.()}
               onGetMoreThemes={() => window.api.openExternal('https://theme.typora.io/')}
               followsSystemTheme={followsSystemTheme}
@@ -1752,6 +1782,7 @@ export default function App() {
 
       <StatusBar
         tab={home || activeTab?.kind === 'settings' ? null : activeTab}
+        directionTab={home || activeTab?.kind === 'settings' ? null : split && focusedPane === 'right' ? splitTab : activeTab}
         isMobile={isMobile}
         onSave={() => handlers.current.save()}
         onShare={() => {

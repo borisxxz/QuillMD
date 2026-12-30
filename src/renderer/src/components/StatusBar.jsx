@@ -5,6 +5,7 @@ import { THEMES, themeById } from '../themes.js'
 import { LANGS } from '../i18n.jsx'
 import { FONT_SIZE_MIN, FONT_SIZE_MAX } from '../settings.js'
 import LayoutControl from './LayoutControl.jsx'
+import TextDirectionControl from './TextDirectionControl.jsx'
 import { usePopover } from '../hooks/usePopover.js'
 import { labelWithShortcut } from '../lib/commands/shortcut-labels.js'
 import { isTabDirty } from '../lib/tab-state.js'
@@ -119,7 +120,7 @@ function ThemePicker({
             <i style={{ background: (cur.preview || [])[2] || cur.swatch }} />
           </span>
         )}
-        {triggerLabel}
+        <span className="theme-trigger-label">{triggerLabel}</span>
         <span className="block-switch-caret">▾</span>
       </button>
       {open && (
@@ -173,7 +174,8 @@ function ThemePicker({
                     onPickCustom?.(c.file)
                     setOpen(false)
                   }}
-                  title={c.file}
+                  title={c.imported ? c.name : c.file}
+                  aria-pressed={customTheme === c.file}
                 >
                   <span className="theme-swatch theme-swatch-custom" />
                   <span className="block-menu-name">
@@ -244,6 +246,7 @@ function LangSwitch({ lang, setLang }) {
 // the bottom bar on a phone — word counts, source toggle, theme, language,
 // GitHub — so the bar itself stays to just the block type + this one button.
 function MobileMore({
+  directionTab,
   dirty,
   onSave,
   onSettings,
@@ -303,6 +306,7 @@ function MobileMore({
             </span>
           </button>
 
+          <TextDirectionControl tab={directionTab} />
           <div className="theme-menu-label">{t('settings.fontSize')}</div>
           <div className="hm-sheet-fontsize">
             <button
@@ -377,6 +381,7 @@ function MobileMore({
 
 export default function StatusBar({
   tab,
+  directionTab = tab,
   isMobile,
   onSave,
   onShare,
@@ -498,6 +503,7 @@ export default function StatusBar({
                 </button>
               )}
               <MobileMore
+                directionTab={directionTab}
                 dirty={dirty}
                 onSave={onSave}
                 onSettings={onSettings}
@@ -543,6 +549,7 @@ export default function StatusBar({
               <Icon name="code" size={14} /> {sourceMode ? t('status.source') : t('status.rich')}
             </button>
             <LayoutControl
+              directionTab={directionTab}
               fontSize={fontSize}
               onSetFontSize={onSetFontSize}
               lineHeight={lineHeight}

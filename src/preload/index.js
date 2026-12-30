@@ -12,7 +12,19 @@ const on = (channel) => (cb) => {
 // cost when the switch is present.
 const inputTraceEnabled = ipcRenderer.sendSync('debug:inputTraceEnabled') === true
 
+const setUiZoom = (percent) => ipcRenderer.sendSync('window:uiZoom', percent)
+const uiZoomAtStart = (() => {
+  let saved
+  try {
+    saved = JSON.parse(globalThis.localStorage.getItem('horsemd.settings.v1') || '{}')?.uiZoom
+  } catch { /* no readable preferences */ }
+  return setUiZoom(saved)
+})()
+
 const api = {
+  uiZoomAtStart,
+  setUiZoom,
+  onUiZoomStep: on('window:uiZoomStep'),
   // dialogs
   openFiles: () => ipcRenderer.invoke('dialog:openFiles'),
   openAttachments: () => ipcRenderer.invoke('dialog:openAttachments'),
@@ -132,6 +144,9 @@ const api = {
   themesList: () => ipcRenderer.invoke('themes:list'),
   themeRead: (file) => ipcRenderer.invoke('themes:read', file),
   themesReveal: () => ipcRenderer.invoke('themes:reveal'),
+  themeImport: () => ipcRenderer.invoke('themes:import'),
+  themeRemove: (file, lang) => ipcRenderer.invoke('themes:remove', file, lang),
+  onThemesChanged: on('themes:changed'),
 
   // window controls (custom title-bar buttons on Windows/Linux)
   windowMinimize: () => ipcRenderer.invoke('window:minimize'),
@@ -192,6 +207,7 @@ const api = {
   // assigning `window.api.capabilities` from the renderer throws ("object is not
   // extensible") and white-screens the app. Desktop supports everything.
   capabilities: {
+    customThemes: true,
     folderWorkspace: true,
     watch: true,
     windowControls: true,
@@ -206,6 +222,7 @@ const api = {
     pandocExport: true,
     imageHostExec: true,
     nativeMenus: true,
+    uiZoom: true,
     externalShell: true,
     revealInFolder: true,
     splitView: true,

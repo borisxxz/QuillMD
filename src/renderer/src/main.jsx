@@ -22,5 +22,8 @@ installPlatformBridge()
     /* a failed mobile bridge still renders — features degrade, the shell lives */
   })
   .then(() => {
+    if (window.api?.capabilities?.uiZoom && Number.isFinite(window.api.uiZoomAtStart)) {
+      document.documentElement.style.setProperty('--hm-ui-zoom', String(window.api.uiZoomAtStart / 100))
+    }
     createRoot(document.getElementById('root')).render(<App />)
   })

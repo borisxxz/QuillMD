@@ -13,10 +13,11 @@
 // main bundle evaluates. The editor mounts inside Suspense — until the chunk
 // arrives a static pane skeleton shows, then the existing loading skeleton and
 // chunked-load flow take over exactly as before.
-import { Suspense, lazy, useRef } from 'react'
+import { Suspense, lazy, useRef, useSyncExternalStore } from 'react'
 import { Icon } from '../icons.jsx'
 import { isPlainTextDoc, shouldUseRichContentVisibility } from '../../paths.js'
 import { attachSourceCaret } from '../editor-source-caret.js'
+import { documentDirections } from '../../lib/document-directions.js'
 import { updateTextareaSourceFromDom } from '../../source-text-fidelity.js'
 
 const Editor = lazy(() => import('../Editor.jsx'))
@@ -89,6 +90,7 @@ export default function EditorArea({
   // Set survives reloads (keyed by tab.id) so an external-edit reload that
   // remounts the editor does not re-apply a stale offset onto new content.
   const restoredDocPosRef = useRef(new Set())
+  useSyncExternalStore(documentDirections.subscribe, documentDirections.revision)
   return (
     <div
       ref={editorAreaRef}
@@ -99,6 +101,7 @@ export default function EditorArea({
         // Settings tabs aren't documents — never mount an editor for them.
         // SettingsView (a sibling in App.jsx) renders instead.
         if (tab.kind === 'settings') return null
+        const direction = documentDirections.of(tab)
         // Which pane (if any) this tab occupies. `split` already excludes
         // home and the case where the two ids are equal.
         const isLeft = !home && tab.id === activeId
@@ -154,7 +157,9 @@ export default function EditorArea({
             if (el) {
               sourceTextareas.current[tab.id] = el
               if (isLeft) sourceRef.current = el
-              if (!readOnly && !el.__horsemdSourceCaretCleanup) {
+              // The custom mirror assumes a left-hand line start. Let the host
+              // position the native caret when the file is explicitly RTL.
+              if (!readOnly && direction !== 'rtl' && !el.__horsemdSourceCaretCleanup) {
                 el.__horsemdSourceCaretCleanup = attachSourceCaret(el)
               }
               if (el.__horsemdSourceRawValue == null) el.__horsemdSourceRawValue = initialSource || ''
@@ -183,7 +188,7 @@ export default function EditorArea({
           }
           nodes.push(
             <textarea
-              dir="auto"
+              dir={direction}
               key={`source:${tab.id}:${tab.reloadNonce}`}
               ref={setSourceTextareaRef}
               className={`source-editor${paneClass}${isSourceRichSplit ? ' hm-source-rich-left' : ''}`}
@@ -289,6 +294,8 @@ export default function EditorArea({
                 tabId={`${tab.id}:${tab.reloadNonce}`}
                 initialContent={tab.content}
                 docPath={tab.path}
+                directionTab={tab}
+                direction={direction}
                 onWikiLink={onWikiLink}
                 imageUploadCommand={imageUploadCommand}
                 spellcheck={spellcheck}

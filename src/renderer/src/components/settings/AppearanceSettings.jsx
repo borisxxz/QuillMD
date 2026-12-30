@@ -1,6 +1,8 @@
 import { THEMES } from '../../themes.js'
+import { DEFAULT_UI_ZOOM, UI_ZOOM_STEPS } from '../../../../shared/ui-zoom.js'
 import Toggle from '../ui/Toggle.jsx'
 import DocumentAppearanceSettings from './DocumentAppearanceSettings.jsx'
+import ThemeImports from './ThemeImports.jsx'
 
 export default function AppearanceSettings({
   settings,
@@ -10,6 +12,8 @@ export default function AppearanceSettings({
   customThemes,
   customTheme,
   onPickCustom,
+  onRefreshThemes,
+  onForgetTheme,
   onOpenThemesFolder,
   onGetMoreThemes,
   followsSystemTheme,
@@ -20,9 +24,36 @@ export default function AppearanceSettings({
   t
 }) {
   const themeLabel = (item) => (lang === 'zh' ? item.zh : item.en)
+  // Older Chromium zoom levels can be between our regular steps.
+  const zooms = [...new Set([...UI_ZOOM_STEPS, settings.uiZoom])].sort((a, b) => a - b)
 
   return (
     <>
+      {window.api?.capabilities?.uiZoom && (
+        <section className="settings-block" data-settings-group="ui-zoom">
+          <div className="settings-row">
+            <div className="settings-row-text">
+              <label className="settings-row-label" htmlFor="ui-zoom">{t('settings.uiZoom')}</label>
+              <div className="settings-row-desc" id="ui-zoom-help">
+                {t('settings.uiZoomDesc', { key: window.api.platform === 'darwin' ? '⌘' : 'Ctrl' })}
+              </div>
+            </div>
+            <select
+              id="ui-zoom"
+              className="settings-ui-zoom"
+              aria-describedby="ui-zoom-help"
+              value={settings.uiZoom}
+              onChange={(event) => onUpdateSettings({ uiZoom: Number(event.target.value) })}
+            >
+              {zooms.map((percent) => (
+                <option key={percent} value={percent}>
+                  {percent === DEFAULT_UI_ZOOM ? t('settings.uiZoomDefault') : `${percent}%`}
+                </option>
+              ))}
+            </select>
+          </div>
+        </section>
+      )}
       <section className="settings-block" data-settings-group="themes">
         <h2 className="settings-block-title">{t('settings.appearance')}</h2>
         <div className="settings-row">
@@ -80,6 +111,7 @@ export default function AppearanceSettings({
                 key={th.id}
                 type="button"
                 className={`settings-theme-card${isActive ? ' active' : ''}`}
+                aria-pressed={isActive}
                 title={followsSystemTheme ? t('settings.manualThemeHint') : themeLabel(th)}
                 onClick={() => setTheme(th.id)}
                 data-theme-id={th.id}
@@ -114,6 +146,7 @@ export default function AppearanceSettings({
                 key={th.id}
                 type="button"
                 className={`settings-theme-card${isActive ? ' active' : ''}`}
+                aria-pressed={isActive}
                 title={followsSystemTheme ? t('settings.manualThemeHint') : themeLabel(th)}
                 onClick={() => setTheme(th.id)}
                 data-theme-id={th.id}
@@ -138,28 +171,19 @@ export default function AppearanceSettings({
             )
           })}
         </div>
-        {customThemes.length > 0 && (
-          <>
-            <div className="settings-theme-group-label">{t('theme.custom')}</div>
-            <div className="settings-swatches">
-              {customThemes.map((c) => (
-                <button
-                  key={c.file}
-                  className={`settings-swatch settings-swatch-custom${customTheme === c.file ? ' active' : ''}`}
-                  style={{ background: c.swatch || 'var(--accent-soft)' }}
-                  title={c.name}
-                  onClick={() => onPickCustom && onPickCustom(c.file)}
-                >
-                  <span className="settings-swatch-name">{c.name}</span>
-                </button>
-              ))}
-            </div>
-          </>
+        {window.api.capabilities?.customThemes && (
+          <ThemeImports
+            themes={customThemes}
+            active={customTheme}
+            onPick={onPickCustom}
+            onRefresh={onRefreshThemes}
+            onForget={onForgetTheme}
+            onOpenFolder={onOpenThemesFolder}
+            onGetMore={onGetMoreThemes}
+            lang={lang}
+            t={t}
+          />
         )}
-        <div className="settings-row settings-row-actions">
-          <button className="settings-link-btn" onClick={() => onOpenThemesFolder && onOpenThemesFolder()}>{t('settings.openThemesFolder')}</button>
-          <button className="settings-link-btn" onClick={() => onGetMoreThemes && onGetMoreThemes()}>{t('settings.getMoreThemes')}</button>
-        </div>
       </section>
       <DocumentAppearanceSettings
         settings={settings}

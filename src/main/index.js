@@ -7,6 +7,7 @@ import { exec } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { canGrantLocalFonts, createLocalFontGrant, getAllowedExternalUrl, isAllowedLocalFilePath, sanitizeUploadFilename } from './security.js'
 import { registerDocumentIpc } from './documents.js'
+import { createUiZoom } from './ui-zoom.js'
 import { registerFileSystemIpc } from './filesystem.js'
 import { registerSyncWorkspaceIpc } from './sync-workspaces.js'
 import { registerSyncServiceIpc, SyncService } from './sync-service.js'
@@ -16,7 +17,7 @@ import { registerUpdater } from './updater.js'
 import { registerWatcherIpc } from './watchers.js'
 import { registerGlobalSearchIpc } from './globalsearch.js'
 import { defaultMenuAcceleratorFor, menuAcceleratorFor, normalizeMenuKeybindingPayload } from './menu-keybindings.js'
-import { loadThemeCss } from './theme-css.js'
+import { registerThemeIpc } from './theme-ipc.js'
 import { userCommandEnv, userCommandPath } from './shell-path.js'
 import {
   initOfflineMode,
@@ -490,7 +491,6 @@ app.whenReady().then(() => {
   // renderer's app-ready signal (#36).
   const launched = extractArgs(process.argv)
   enqueueLaunch(launched.files, launched.folders)
-  ensureThemesDir()
   buildMenu()
   const allowLocalFonts = (webContents, permission, requestingUrl, isMainFrame) =>
     canGrantLocalFonts({
@@ -617,6 +617,8 @@ ipcMain.handle('shell:openExternal', async (event, url) => {
 const isTrustedMainSender = (event) =>
   Boolean(mainWindow && !mainWindow.isDestroyed() && event?.sender?.id === mainWindow.webContents.id)
 
+const zoomMenu = createUiZoom({ ipcMain, isTrustedSender: isTrustedMainSender, getMainWindow: () => mainWindow })
+
 ipcMain.handle('shell:openFileUrl', async (event, url) => {
   if (!isTrustedMainSender(event)) {
     return { ok: false, error: 'Untrusted renderer.' }
@@ -645,63 +647,11 @@ ipcMain.handle('clipboard:writeText', (event, text) => {
 })
 
 // ----------------------------- custom themes -------------------------------
-// User-supplied CSS themes (e.g. migrated Typora themes) live in a `themes`
-// folder under userData. Users drop a .css file in — OR a whole downloaded theme
-// folder (Typora themes often ship as `name/coding/name.css` + assets), so we
-// scan subfolders too. The renderer lists them, reads the CSS, and injects it.
-const themesDir = () => join(app.getPath('userData'), 'themes')
-async function ensureThemesDir() {
-  try {
-    await fs.mkdir(themesDir(), { recursive: true })
-  } catch {
-    /* ignore */
-  }
-}
-
-async function collectThemeCss(dir, root, depth, acc) {
-  if (depth > 4 || acc.length > 300) return
-  let entries
-  try {
-    entries = await fs.readdir(dir, { withFileTypes: true })
-  } catch {
-    return
-  }
-  for (const e of entries) {
-    if (e.name.startsWith('.') || e.name === 'node_modules') continue
-    const full = join(dir, e.name)
-    if (e.isDirectory()) {
-      await collectThemeCss(full, root, depth + 1, acc)
-    } else if (/\.css$/i.test(e.name)) {
-      const rel = full.slice(root.length + 1).replace(/\\/g, '/')
-      const relDir = rel.includes('/') ? rel.slice(0, rel.lastIndexOf('/')) : ''
-      acc.push({ file: rel, name: e.name.replace(/\.css$/i, ''), dir: relDir })
-    }
-  }
-}
-
-ipcMain.handle('themes:list', async (event) => {
-  if (!isTrustedMainSender(event)) return []
-  await ensureThemesDir()
-  const acc = []
-  await collectThemeCss(themesDir(), themesDir(), 0, acc)
-  return acc.sort((a, b) => a.name.localeCompare(b.name) || a.file.localeCompare(b.file))
-})
-
-ipcMain.handle('themes:read', async (event, file) => {
-  if (!isTrustedMainSender(event)) throw new Error('Untrusted renderer.')
-  // A .css path inside the themes dir (may be nested). Reject traversal.
-  if (!file || !/\.css$/i.test(file) || file.includes('..')) throw new Error('Invalid theme file.')
-  const root = resolve(themesDir())
-  const full = resolve(root, file)
-  if (full !== root && !full.startsWith(root + sep)) throw new Error('Invalid theme path.')
-  // Relative url(...) and local @import resolve against each CSS file (#154).
-  return loadThemeCss(full, root)
-})
-
-ipcMain.handle('themes:reveal', async (event) => {
-  if (!isTrustedMainSender(event)) return 'Untrusted renderer.'
-  await ensureThemesDir()
-  return shell.openPath(themesDir())
+registerThemeIpc({
+  dir: () => join(app.getPath('userData'), 'themes'),
+  trusted: isTrustedMainSender,
+  window: () => mainWindow,
+  notify: sendToRenderer
 })
 
 // ----------------------------- image host upload ---------------------------
@@ -1248,9 +1198,7 @@ function buildMenu() {
         { type: 'separator' },
         { label: 'Toggle Theme', accelerator: menuAccelerator('view.cycleTheme'), click: menuCmd('toggleTheme') },
         { type: 'separator' },
-        { role: 'resetZoom' },
-        { role: 'zoomIn' },
-        { role: 'zoomOut' },
+        ...zoomMenu,
         { type: 'separator' },
         { role: 'togglefullscreen' },
         { role: 'toggleDevTools' }

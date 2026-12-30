@@ -4,6 +4,7 @@
 // modal and App can share one source of truth.
 
 import { resolveThemeId } from './themes.js'
+import { DEFAULT_UI_ZOOM, normalizeUiZoom } from '../../shared/ui-zoom.js'
 
 export const SETTINGS_KEY = 'horsemd.settings.v1'
 
@@ -175,6 +176,7 @@ export const DEFAULT_SETTINGS = {
   systemLightTheme: 'light',
   systemDarkTheme: 'dark',
   pageWidth: DEFAULT_PAGE_WIDTH,
+  uiZoom: DEFAULT_UI_ZOOM,
   fontSize: DEFAULT_FONT_SIZE,
   // Source-mode font size offset relative to fontSize (issue #78).
   sourceFontOffset: DEFAULT_SOURCE_FONT_OFFSET,
@@ -316,6 +318,7 @@ export function loadSettings() {
       systemLightTheme: normalizeThemeId(raw.systemLightTheme, 'light'),
       systemDarkTheme: normalizeThemeId(raw.systemDarkTheme, 'dark'),
       pageWidth: legacyDefaultWidth ? DEFAULT_PAGE_WIDTH : normalizeWidth(raw.pageWidth ?? DEFAULT_PAGE_WIDTH),
+      uiZoom: normalizeUiZoom(raw.uiZoom, normalizeUiZoom(globalThis.window?.api?.uiZoomAtStart)),
       layoutWidthVersion: CURRENT_LAYOUT_WIDTH_VERSION,
       fontSize: normalizeFontSize(raw.fontSize ?? DEFAULT_FONT_SIZE),
       sourceFontOffset: normalizeSourceFontOffset(raw.sourceFontOffset),
@@ -384,12 +387,47 @@ export function loadSettings() {
   }
 }
 
-export function saveSettings(s) {
+export function saveSettings(s, previous) {
   try {
+    // A zoom-only edit may race another window's unrelated preferences.
+    // Patch the newest stored record, and never echo a reflected change.
+    if (previous && s.uiZoom !== previous.uiZoom &&
+        Object.keys(s).every((key) => key === 'uiZoom' || s[key] === previous[key])) {
+      const current = JSON.parse(localStorage.getItem(SETTINGS_KEY) || 'null')
+      if (current && typeof current === 'object' && !Array.isArray(current)) {
+        if (current.uiZoom === s.uiZoom) return
+        localStorage.setItem(SETTINGS_KEY, JSON.stringify({ ...current, uiZoom: s.uiZoom }))
+        return
+      }
+    }
     localStorage.setItem(SETTINGS_KEY, JSON.stringify(s))
   } catch {
     /* quota / serialization failure — skip */
   }
+}
+
+// Only mirror the zoom field. Never accept another window's offline flag,
+// tray preferences or other cached state as an instruction to the host.
+export function observeUiZoom(onChange) {
+  const onStorage = (event) => {
+    if (event.key !== SETTINGS_KEY || event.storageArea !== localStorage) return
+    try {
+      if (!event.newValue || event.newValue !== localStorage.getItem(SETTINGS_KEY)) return
+      const next = JSON.parse(event.newValue)?.uiZoom
+      // Two queued writes (zoom, then e.g. font) can supersede the first
+      // event. Compare against local React state, not the second oldValue.
+      if (!Number.isFinite(next)) return
+      onChange(normalizeUiZoom(next))
+    } catch { /* malformed or inaccessible preference record */ }
+  }
+  window.addEventListener('storage', onStorage)
+  return () => window.removeEventListener('storage', onStorage)
+}
+
+export function applyUiZoom(value) {
+  if (!window.api?.capabilities?.uiZoom) return
+  const percent = window.api.setUiZoom(normalizeUiZoom(value))
+  document.documentElement.style.setProperty('--hm-ui-zoom', String(normalizeUiZoom(percent) / 100))
 }
 
 // Apply the page width to the document. The width is a CSS variable read by the

@@ -55,11 +55,10 @@ const watchStyleOrder = () => {
 // every rule to carry one extra ID of specificity — uniformly, so the theme's
 // own cascade order is unchanged:
 //   - selectors already about the writing area (#write / .markdown-body) or
-//     reaching into it from body get an always-true `:not(#hm-theme)`
-//     ancestor;
+//     reaching into it from body get an always-true `:not(#hm-theme)`;
 //   - other selectors are scoped as `#write …`, which also keeps a theme's
 //     `p, li { … }` off the app chrome (sidebar, menus);
-//   - root rules (html / body / :root on their own) are left as they are.
+//   - root rules (html / body / :root) apply to the document, never the shell.
 // The browser parses the CSS (CSSOM), so we never hand-tokenize it.
 const THEME_BOOST = ':not(#hm-theme)'
 const WRITE_HOOK_RE = /#write(?![\w-])|\.markdown-body(?![\w-])/
@@ -84,25 +83,6 @@ const splitSelectorList = (text) => {
   }
   parts.push(text.slice(start))
   return parts.map((part) => part.trim()).filter(Boolean)
-}
-
-const hasTopLevelCombinator = (selector) => {
-  let depth = 0
-  for (const char of selector) {
-    if (char === '(' || char === '[') depth += 1
-    else if (char === ')' || char === ']') depth -= 1
-    else if (depth === 0 && /[\s>+~]/.test(char)) return true
-  }
-  return false
-}
-
-export function scopeThemeSelector(selector) {
-  const value = selector.trim()
-  if (!value || value.startsWith(THEME_BOOST)) return value
-  if (/^(html|:root)(?![\w-])/i.test(value)) return value
-  if (/^body(?![\w-])/i.test(value)) return hasTopLevelCombinator(value) ? `${THEME_BOOST} ${value}` : value
-  if (WRITE_HOOK_RE.test(value)) return `${THEME_BOOST} ${value}`
-  return `#write ${value}`
 }
 
 // User CSS snippets (#81) compose on top of the theme. Give them the same
@@ -138,6 +118,25 @@ const paintsPage = (selector) => {
   return ROOT_SELECTOR_RE.test(subject) || WRITE_HOOK_RE.test(subject)
 }
 
+// Document dimensions are independent of interface zoom. Leave literal names
+// (notably data URLs and quoted font names) and print sizes untouched.
+export const documentLengths = (value) =>
+  /url\(|["']/i.test(value) ? value : value.replace(/(^|[^\w.-])(-?(?:\d+\.?\d*|\.\d+))(px|rem)\b/gi,
+    (_, lead, n, unit) => lead + 'calc(' + n + unit + ' / var(--hm-ui-zoom, 1))')
+
+// Typora's page-level colours and variables belong on the document. @scope
+// also contains sibling combinators and selectors nested in :is() / :has().
+export function scopeThemeSelector(selector) {
+  const root = selector.trim().replace(/^(?:html|:root|body)(?:\s+body)?(?=$|[\s>])/i, '').trim()
+  // Chromium supplies an implicit descendant combinator in @scope. Refer to
+  // the root explicitly or '#write p' will search for a second nested #write.
+  if (!root) return ':scope#write'
+  if (WRITE_HOOK_RE.test(root)) {
+    return root.replace(/^>\s*/, '').replace(WRITE_HOOK_RE, (hook) => THEME_BOOST + ':scope' + hook)
+  }
+  return ':scope#write ' + root
+}
+
 const scopeRules = (rules, meta, mapSelector, print = false) => {
   for (const rule of rules) {
     if (rule.type === 1 /* STYLE_RULE */) {
@@ -147,6 +146,13 @@ const scopeRules = (rules, meta, mapSelector, print = false) => {
       }
       const scoped = splitSelectorList(rule.selectorText).map(mapSelector).join(', ')
       if (scoped !== rule.selectorText) rule.selectorText = scoped
+      if (!print && mapSelector === scopeThemeSelector) {
+        for (const name of [...rule.style]) {
+          const value = rule.style.getPropertyValue(name)
+          const next = documentLengths(value)
+          if (next !== value) rule.style.setProperty(name, next, rule.style.getPropertyPriority(name))
+        }
+      }
     } else if (rule.cssRules && rule.type !== 7 /* KEYFRAMES */) {
       // @media / @supports / @layer / @container blocks.
       const mediaText = rule.media?.mediaText || ''
@@ -159,18 +165,19 @@ const scopeRules = (rules, meta, mapSelector, print = false) => {
 // page itself (html / body / :root / #write); a theme that does not gets
 // Typora's default white page (`hm-theme-default-bg`).
 const rewriteCss = (css, mapSelector) => {
-  if (typeof CSSStyleSheet === 'undefined') return { css, background: true }
+  const theme = mapSelector === scopeThemeSelector
+  if (typeof CSSStyleSheet === 'undefined') return { css: theme ? '' : css, background: true }
   const meta = { background: false }
   try {
-    // Constructed sheets ignore @import; local theme imports were inlined by
-    // the main process, remote ones are kept in front (they must lead).
-    const imports = css.match(/@import\s[^;]+;/gi) || []
+    // The main process already embedded local assets. Only explicitly authored
+    // snippets retain the pre-existing import semantics.
+    const imports = theme ? [] : css.match(/@import\s[^;]+;/gi) || []
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(css.replace(/@import\s[^;]+;/gi, ''))
     scopeRules(sheet.cssRules, meta, mapSelector)
     return { css: [...imports, ...[...sheet.cssRules].map((rule) => rule.cssText)].join('\n'), background: meta.background }
   } catch {
-    return { css, background: true }
+    return { css: theme ? '' : css, background: true }
   }
 }
 
@@ -191,7 +198,8 @@ export function applyCustomTheme(css) {
     watchStyleOrder()
   }
   const scoped = scopeThemeCss(css)
-  styleEl.textContent = scoped.css
+  if (!scoped.css) throw new Error('No usable theme rules.')
+  styleEl.textContent = '@scope (#write) {\n' + scoped.css + '\n}'
   document.body.classList.add('hm-has-custom-theme')
   document.body.classList.toggle('hm-theme-default-bg', !scoped.background)
   enforceStyleOrder()

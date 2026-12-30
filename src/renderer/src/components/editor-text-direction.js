@@ -1,13 +1,14 @@
 // Text written from right to left in the rich editor (#218; the rules are in
 // lib/text-direction.js). Drawing only: a `dir` attribute on the editor, the
 // way most of the file goes, and on the top-level blocks that go the other way
-// (a list, a quote or a table as a whole: bullets, bar and first column too). A document without such letters gets nothing.
+// (a list, a quote or a table as a whole: bullets, bar and first column too).
+// A manual choice takes priority over frontmatter and automatic detection.
 import { Plugin, PluginKey } from '@milkdown/prose/state'
 import { Decoration, DecorationSet } from '@milkdown/prose/view'
 import { directionOf, directionWeight, fileDirectionOf, hasRtl, frontmatterDirection } from '../lib/text-direction.js'
 
 const key = new PluginKey('hm-text-direction')
-const NONE = { set: DecorationSet.empty, base: '', any: false }
+const NONE = { set: DecorationSet.empty, base: '', choice: 'auto' }
 
 const rtlNodes = new WeakMap()
 // Any letter from right to left in it? Asked first: nearly every document has
@@ -60,17 +61,13 @@ function startCells(block, pos, list) {
   })
 }
 
-function draw(doc) {
+function draw(doc, choice = 'auto') {
   const first = doc.firstChild
-  const whole = (first?.type.name === 'frontmatter' ? frontmatterDirection(first.attrs.value) : '')
+  const whole = choice === 'auto'
+    ? (first?.type.name === 'frontmatter' ? frontmatterDirection(first.attrs.value) : '')
+    : choice
   if (!whole && !rtlIn(doc)) return NONE
-  const total = { rtl: 0, ltr: 0 }
-  doc.forEach((node) => {
-    const { rtl, ltr } = weightOf(node)
-    total.rtl += rtl
-    total.ltr += ltr
-  })
-  const base = whole || fileDirectionOf(total)
+  const base = whole || fileDirectionOf(weightOf(doc))
   const list = []
   doc.forEach((node, pos) => {
     if (node.type.spec.code) return // always left to right (app.css)
@@ -81,7 +78,15 @@ function draw(doc) {
     if (dir !== base) list.push(Decoration.node(pos, pos + node.nodeSize, { dir }))
     if (dir === 'rtl') startCells(node, pos, list)
   })
-  return { set: DecorationSet.create(doc, list), base: base === 'rtl' || whole ? base : '', any: true }
+  return { set: DecorationSet.create(doc, list), base: base === 'rtl' || whole ? base : '', choice }
+}
+
+// A view preference, with no document steps and no undo/history entry.
+export function applyTextDirection(view, choice) {
+  if (!view || view.isDestroyed || !['ltr', 'rtl', 'auto'].includes(choice)) return
+  const state = key.getState(view.state)
+  if (!state || state.choice === choice) return
+  view.dispatch(view.state.tr.setMeta(key, choice).setMeta('addToHistory', false))
 }
 
 export function textDirectionPlugin() {
@@ -89,7 +94,10 @@ export function textDirectionPlugin() {
     key,
     state: {
       init: (_config, state) => draw(state.doc),
-      apply: (tr, prev) => (tr.docChanged ? draw(tr.doc) : prev)
+      apply: (tr, prev) => {
+        const choice = tr.getMeta(key) || prev.choice
+        return tr.docChanged || choice !== prev.choice ? draw(tr.doc, choice) : prev
+      }
     },
     props: {
       decorations: (state) => key.getState(state).set,

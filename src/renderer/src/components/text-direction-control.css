@@ -1,0 +1,29 @@
+.qm-text-direction {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--text);
+  font-size: 12px;
+}
+.qm-text-direction select {
+  font: inherit;
+  min-height: 32px;
+  padding: 4px;
+  color: var(--text);
+  background: var(--bg-editor);
+  border: 1px solid var(--surface-border);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+}
+.qm-text-direction select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.block-ctxmenu .qm-text-direction { padding: 4px 6px; }
+.hm-layout-pop, .hm-status-sheet {
+  max-height: calc(100vh - 88px);
+  overflow-y: auto;
+}
+.hm-status-sheet .qm-text-direction { padding: 4px 10px; }
+.hm-status-sheet .qm-text-direction select { min-height: 44px; }

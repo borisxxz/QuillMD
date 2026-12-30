@@ -280,6 +280,7 @@ const setupStatusBar = () => {
 }
 
 const capabilities = {
+  customThemes: false,
   folderWorkspace: false, // iOS sandbox; Android SAF comes later
   watch: false,
   windowControls: false,
@@ -291,6 +292,7 @@ const capabilities = {
   pandocExport: false,
   imageHostExec: false,
   nativeMenus: false,
+  uiZoom: false,
   externalShell: true,
   revealInFolder: false, // no Finder/Explorer on mobile
   splitView: false, // not enough width on a phone

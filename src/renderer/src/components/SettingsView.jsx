@@ -14,7 +14,7 @@ export default function SettingsView({
   activeCssSnippetId, onActiveCssSnippetIdChange,
   theme, setTheme, customThemes = [], customTheme, onPickCustom,
   followsSystemTheme,
-  onOpenThemesFolder, onGetMoreThemes,
+  onOpenThemesFolder, onGetMoreThemes, onRefreshThemes, onForgetTheme,
   lang, setLang,
   effectiveKeybindings,
   keybindingState,
@@ -64,6 +64,8 @@ export default function SettingsView({
             customThemes={customThemes}
             customTheme={customTheme}
             onPickCustom={onPickCustom}
+            onRefreshThemes={onRefreshThemes}
+            onForgetTheme={onForgetTheme}
             onOpenThemesFolder={onOpenThemesFolder}
             onGetMoreThemes={onGetMoreThemes}
             settings={settings}

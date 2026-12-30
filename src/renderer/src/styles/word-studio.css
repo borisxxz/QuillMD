@@ -1015,15 +1015,16 @@ body.qm-page-view .editor-scroll {
   padding: 24px 20px 56px !important;
 }
 body.qm-page-view .editor-host {
+  --sheet-height: calc(var(--qm-paper-h, 1123px) / var(--hm-ui-zoom, 1));
   width: 100% !important;
-  max-width: var(--qm-paper-w, 794px) !important;
-  min-height: var(--qm-paper-h, 1123px);
+  max-width: calc(var(--qm-paper-w, 794px) / var(--hm-ui-zoom, 1)) !important;
+  min-height: var(--sheet-height);
   margin: 0 auto !important;
   padding:
-    var(--qm-page-pt, 56px)
-    var(--qm-page-pr, 76px)
-    var(--qm-page-pb, 56px)
-    var(--qm-page-pl, 76px) !important;
+    calc(var(--qm-page-pt, 56px) / var(--hm-ui-zoom, 1))
+    calc(var(--qm-page-pr, 76px) / var(--hm-ui-zoom, 1))
+    calc(var(--qm-page-pb, 56px) / var(--hm-ui-zoom, 1))
+    calc(var(--qm-page-pl, 76px) / var(--hm-ui-zoom, 1)) !important;
   background: var(--bg-editor) !important;
   border: 1px solid var(--border-soft);
   border-radius: 3px;
@@ -1032,9 +1033,9 @@ body.qm-page-view .editor-host {
   background-image: repeating-linear-gradient(
     to bottom,
     transparent 0,
-    transparent calc(var(--qm-paper-h, 1123px) - 1px),
-    color-mix(in srgb, var(--accent) 28%, var(--border)) calc(var(--qm-paper-h, 1123px) - 1px),
-    color-mix(in srgb, var(--accent) 28%, var(--border)) var(--qm-paper-h, 1123px)
+    transparent calc(var(--sheet-height) - 1px),
+    color-mix(in srgb, var(--accent) 28%, var(--border)) calc(var(--sheet-height) - 1px),
+    color-mix(in srgb, var(--accent) 28%, var(--border)) var(--sheet-height)
   ) !important;
 }
 body.qm-page-view .editor-host .milkdown,
