@@ -1,3 +1,4 @@
+import { writeDirections } from './editor-text-direction.js'
 import { cellAlign } from '../lib/table-cell-align.js'
 import { loadKatex } from '../lib/katex-lazy.js'
 import { highlightCodeLines } from '../lib/export-code-highlight.js'
@@ -521,6 +522,7 @@ export async function createPdfSourceFromEditor(root, { codeBlocks } = {}) {
   await highlightCodeBlocksForExport(clone)
   flattenCodeMirrorBlocks(clone)
   await replaceKatexWithMathml(clone)
+  writeDirections(clone, clone.children)
   stripEditorAttributes(clone)
 
   const headings = [...clone.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((heading, index) => {

@@ -233,6 +233,7 @@ const listAwarePlainText = (root) => {
 export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
   cleanCopiedTables(root)
   root.querySelectorAll('*').forEach((el) => {
+    const align = cellAlign(el) || (el.tagName === 'TH' && el.closest('[dir]')?.dir === 'rtl' ? 'right' : '')
     // strip editor-only attributes
     el.removeAttribute('class')
     el.removeAttribute('contenteditable')
@@ -251,7 +252,6 @@ export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
       }
       return
     }
-    const align = cellAlign(el)
     const style = COPY_STYLES[tag]
     if (style) el.setAttribute('style', style)
     if (align) el.style.textAlign = align

@@ -7,6 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 - 重做主页的文件操作区和最近文档列表。可用键盘分别打开和移除最近记录，常用工具的提示会显示当前快捷键。
+- 富文本编辑区按段落识别阿拉伯文、希伯来文等文字的书写方向。可在 YAML 中用 `dir: rtl` 或 `dir: ltr` 指定全文方向。
 - 桌面端按住 Ctrl（macOS 也可用 ⌘）在正文上滚动滚轮，按 1 像素步长调整并保存字号。
 - 编辑器默认对代码块内的长行自动换行，可在设置中关闭。切换不改变源文件内容。
 - 富文本复制、HTML 与 PDF 导出保留表格列的居中和右对齐。

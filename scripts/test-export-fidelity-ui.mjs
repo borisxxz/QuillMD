@@ -24,6 +24,7 @@ await fs.writeFile(doc, [
   '# 导出', '',
   '| 无 | 左 | 中 | 右 |', '| --- | :--- | :-: | --: |', '| n1 | l1 | c1 | r1 |', '',
   '<table><tr><td align="center">h1</td><td style="text-align:right">h2</td><td>h3</td></tr></table>', '',
+  '| نام | سن | شهر |', '| --- | :--- | :-: |', '| الف | دو | سه |', '',
   '![图片说明文字](img/pic.svg)', '',
   '```javascript', '// 注释', 'function sum(items) {', '  return items.length', '}', '```', '',
   '$$', 'x^2', '$$', ''
@@ -65,6 +66,8 @@ const checkTables = (html, where, header = '') => {
   const sides = (...cells) => cells.map((text) => sideOf(html, text)).join(' ')
   assert.equal(sides('无', '中', '右'), `${header} center right`, `${where}: header cells`)
   assert.equal(sides('n1', 'l1', 'c1', 'r1'), '  center right', `${where}: columns`)
+  assert.equal(sides('الف', 'دو', 'سه'), ' left center', `${where}: a table from right to left`)
+  assert.match(html, /dir="rtl"/, `${where}: RTL direction`)
   assert.equal(sides('h1', 'h2', 'h3'), 'center right ', `${where}: raw HTML table`)
 }
 const checkSnapshot = (html, where) => {
@@ -81,11 +84,17 @@ const checkSnapshot = (html, where) => {
 try {
   await waitFor(`Boolean([...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent)?.textContent.includes('导出'))`, 'editor')
   await sleep(1200)
+  const directions = await evaluate(`(() => {
+    const editor = [...document.querySelectorAll('.ProseMirror')].find(n => n.offsetParent)
+    const tableDir = (label) => getComputedStyle([...editor.querySelectorAll('td')].find(n => n.textContent.trim() === label)).direction
+    return [tableDir('n1'), tableDir('الف'), getComputedStyle(editor.querySelector('.cm-content')).direction]
+  })()`)
+  assert.deepEqual(directions, ['ltr', 'rtl', 'ltr'], 'editor table and code directions')
   await mainEval(`(() => { const { dialog, shell } = require('electron'); const path = require('path'); dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: path.join(${JSON.stringify(root)}, path.basename((o || _w).defaultPath)) }); shell.openPath = async () => ''; return 1 })()`)
   await evaluate('window.__HORSEMD_TEST_CAPTURE_PDF__ = true')
 
   const copied = await evaluate(`(() => { const e = [...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent); e.focus(); getSelection().selectAllChildren(e)
-    const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent('copy', { clipboardData: d, bubbles: true, cancelable: true })); getSelection().collapse(e.querySelector('p').firstChild, 0); return [...new DOMParser().parseFromString(d.getData('text/html'), 'text/html').querySelectorAll('td,th')].map(n=>n.outerHTML).join('') })()`)
+    const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent('copy', { clipboardData: d, bubbles: true, cancelable: true })); getSelection().collapse(e.querySelector('p').firstChild, 0); return [...new DOMParser().parseFromString(d.getData('text/html'), 'text/html').querySelectorAll('table')].map(n=>n.outerHTML).join('') })()`)
   checkTables(copied, 'copy', 'left')
 
   // PDF: the preview's snapshot.

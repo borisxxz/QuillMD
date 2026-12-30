@@ -162,7 +162,7 @@
     "test:pdf-churn-ui": "node scripts/test-pdf-preview-churn-ui.mjs",
     "test:pdf-images-ui": "node scripts/test-pdf-images-ui.mjs",
     "test:editor-images": "node scripts/test-editor-images.mjs",
-    "test:editor-input": "node scripts/test-editor-inline-code.mjs && node scripts/test-literal-triple-backtick-parser.mjs && node scripts/test-editor-inline-math.mjs && node scripts/test-editor-frontmatter.mjs",
+    "test:editor-input": "node scripts/test-text-direction.mjs && node scripts/test-editor-inline-code.mjs && node scripts/test-literal-triple-backtick-parser.mjs && node scripts/test-editor-inline-math.mjs && node scripts/test-editor-frontmatter.mjs",
     "test:frontmatter": "node scripts/test-editor-frontmatter.mjs",
     "test:inline-code-ui": "node scripts/test-inline-code-ui.mjs",
     "test:literal-triple-backtick-parser": "node scripts/test-literal-triple-backtick-parser.mjs",

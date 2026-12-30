@@ -1,3 +1,4 @@
+import { textDirectionPlugin } from './editor-text-direction.js'
 import { Crepe, CrepeFeature as Feature } from '@milkdown/crepe'
 import {
   editorViewOptionsCtx,
@@ -256,6 +257,7 @@ export function createConfiguredCrepe({
     })
 
     ctx.update(prosePluginsCtx, (plugins) => [
+      textDirectionPlugin(),
       createStrikeGuardPlugin(),
       createAngleAutolinkInputPlugin(),
       // Typing the `>` of an HTML tag makes it HTML (Typora parity).

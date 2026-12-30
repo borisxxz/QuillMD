@@ -182,6 +182,7 @@ export default function EditorArea({
           }
           nodes.push(
             <textarea
+              dir="auto"
               key={`source:${tab.id}:${tab.reloadNonce}`}
               ref={setSourceTextareaRef}
               className={`source-editor${paneClass}${isSourceRichSplit ? ' hm-source-rich-left' : ''}`}

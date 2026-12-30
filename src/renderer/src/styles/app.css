@@ -8743,3 +8743,32 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
   color: var(--danger);
 }
 .hm-history-settings-error { color: var(--danger); }
+
+/* Mixed-direction prose. Keep formulas and code left-to-right. */
+.milkdown .ProseMirror[dir='rtl'],
+.milkdown .ProseMirror [dir='rtl'] {
+  direction: rtl !important;
+}
+.milkdown .ProseMirror[dir='ltr'],
+.milkdown .ProseMirror [dir='ltr'] {
+  direction: ltr !important;
+}
+/* Code and formulas always go from left to right. */
+.milkdown .ProseMirror[dir] .milkdown-code-block,
+.milkdown .ProseMirror [dir] .milkdown-code-block,
+.milkdown .ProseMirror[dir] .katex,
+.milkdown .ProseMirror [dir] .katex {
+  direction: ltr;
+  text-align: left;
+}
+.milkdown .ProseMirror[dir='rtl'] .katex,
+.milkdown .ProseMirror [dir='rtl'] .katex {
+  unicode-bidi: isolate;
+}
+.milkdown .ProseMirror[dir='rtl'] :not(pre) > code,
+.milkdown .ProseMirror [dir='rtl'] :not(pre) > code {
+  unicode-bidi: plaintext;
+}
+.milkdown .ProseMirror :is(th, td).hm-cell-start {
+  text-align: start !important;
+}
