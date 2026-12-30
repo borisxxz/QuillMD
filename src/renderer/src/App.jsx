@@ -1,3 +1,5 @@
+import { useWheelFontSize } from './hooks/useWheelFontSize.js'
+import { setCodeBlockWrap } from './lib/code-wrap.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import SidebarPanes from './components/SidebarPanes.jsx'
 import { syncSummary } from './lib/sync-status.js'
@@ -454,6 +456,9 @@ export default function App() {
     applyTableAutoWrap(settings.tableAutoWrap)
   }, [settings.tableAutoWrap])
   useEffect(() => {
+    setCodeBlockWrap(settings.codeBlockWrap !== false)
+  }, [settings.codeBlockWrap])
+  useEffect(() => {
     applySoftBreakDisplay(settings.preserveSoftBreaks)
   }, [settings.preserveSoftBreaks])
   useEffect(() => {
@@ -484,6 +489,13 @@ export default function App() {
   const updateSettings = useCallback((partial) => {
     setSettings((prev) => ({ ...prev, ...partial }))
   }, [])
+
+  useWheelFontSize({
+    enabled: !isMobile,
+    fontSize: settings.fontSize,
+    onCommit: (fontSize) => updateSettings({ fontSize }),
+    isMac: window.api.platform === 'darwin'
+  })
 
   // ----------------------------- custom themes ----------------------------
   const refreshThemes = useCallback(() => {
@@ -1321,6 +1333,7 @@ export default function App() {
     <div className={`app${platformClass}${isMobile && sidebarOpen ? ' drawer-open' : ''}${settings.selectionToolbar === false ? ' hm-selection-toolbar-disabled' : ''}${immersive ? ' hm-immersive' : ''}${immersive && !isMobile ? ' hm-immersive-edges' : ''}${immersiveReveal ? ' hm-reveal' : ''}`} style={appFontStyle}>
       {dropOpenActive && <DropOpenOverlay t={t} />}
       <ActivityBar
+        effectiveKeybindings={effectiveKeybindings}
         home={home}
         sidebarMode={sidebarMode}
         sidebarOpen={sidebarOpen}

@@ -36,53 +36,50 @@ export default function Welcome({ t, lang, recents, onNew, onOpen, onOpenFolder,
   return (
     <div className="welcome">
       <div className="welcome-card">
-        <img className="welcome-logo" src={logoUrl} alt="QuillMD" />
-        <h1>
-          QuillMD
-          {APP_VERSION && <span className="welcome-version">v{APP_VERSION}</span>}
-        </h1>
-        <p className="welcome-tagline">{t('welcome.tagline')}</p>
+        <header className="welcome-brand">
+          <img className="welcome-logo" src={logoUrl} alt="" />
+          <div>
+            <h1>QuillMD{APP_VERSION && <span className="welcome-version">v{APP_VERSION}</span>}</h1>
+            <p className="welcome-tagline">{t('welcome.tagline')}</p>
+          </div>
+        </header>
         <div className="welcome-actions">
           <button className="btn-primary" onClick={onNew}>
-            <Icon name="file-plus" size={16} /> {t('welcome.newFile')}
+            <Icon name="file-plus" size={19} /> {t('welcome.newFile')}
           </button>
           <button onClick={onOpen}>
-            <Icon name="file" size={16} /> {t('welcome.openFile')}
+            <Icon name="file" size={19} /> {t('welcome.openFile')}
           </button>
           <button onClick={onOpenFolder}>
-            <Icon name="folder" size={16} /> {t('welcome.openFolder')}
+            <Icon name="folder" size={19} /> {t('welcome.openFolder')}
           </button>
         </div>
-
-        {recents && recents.length > 0 && (
-          <div className="welcome-recents">
-            <div className="welcome-recents-head">{t('welcome.recent')}</div>
-            <div className="welcome-recents-list">
+        <section className="welcome-recents" aria-labelledby="welcome-recent-title">
+          <h2 id="welcome-recent-title">{t('welcome.recent')}</h2>
+          {recents?.length ? (
+            <ul className="welcome-recents-list">
               {recents.map((r) => (
-                <div key={r.path} className="recent-item" onClick={() => onOpenRecent(r.path)} title={r.path}>
-                  <Icon name="file" size={16} className="recent-icon" />
-                  <span className="recent-main">
-                    <span className="recent-name">{r.name}</span>
-                    <span className="recent-path">{r.dir}</span>
-                  </span>
-                  <span className="recent-time">{relTime(r.openedAt, lang, t)}</span>
+                <li key={r.path} className="recent-item">
+                  <button className="recent-open" onClick={() => onOpenRecent(r.path)} title={r.path}>
+                    <Icon name="file" size={18} className="recent-icon" />
+                    <span className="recent-main">
+                      <span className="recent-name">{r.name}</span>
+                      <span className="recent-path">{r.dir}</span>
+                    </span>
+                    <span className="recent-time">{relTime(r.openedAt, lang, t)}</span>
+                  </button>
                   {onRemoveRecent && (
-                    <button
-                      className="recent-remove"
-                      title={t('welcome.removeRecent')}
-                      aria-label={t('welcome.removeRecent')}
-                      // Stop the click so removing doesn't also open the file.
-                      onClick={(e) => { e.stopPropagation(); onRemoveRecent(r.path) }}
-                      onMouseDown={(e) => e.stopPropagation()}
-                    >
-                      <Icon name="close" size={13} />
+                    <button className="recent-remove" title={t('welcome.removeRecent')}
+                      aria-label={`${t('welcome.removeRecent')} · ${r.name}`}
+                      onClick={() => onRemoveRecent(r.path)}>
+                      <Icon name="close" size={15} />
                     </button>
                   )}
-                </div>
+                </li>
               ))}
-            </div>
-          </div>
-        )}
+            </ul>
+          ) : <p className="welcome-empty">{t('welcome.empty')}</p>}
+        </section>
 
         <div className="welcome-hints">
           <ShortcutHint commandId="view.commandPalette" label={t('hint.palette')} effectiveKeybindings={effectiveKeybindings} />

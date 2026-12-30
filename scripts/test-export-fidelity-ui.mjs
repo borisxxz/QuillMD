@@ -22,6 +22,8 @@ await fs.writeFile(join(docDir, 'img', 'pic.svg'), '<svg xmlns="http://www.w3.or
 const doc = join(docDir, 'fidelity.md')
 await fs.writeFile(doc, [
   '# 导出', '',
+  '| 无 | 左 | 中 | 右 |', '| --- | :--- | :-: | --: |', '| n1 | l1 | c1 | r1 |', '',
+  '<table><tr><td align="center">h1</td><td style="text-align:right">h2</td><td>h3</td></tr></table>', '',
   '![图片说明文字](img/pic.svg)', '',
   '```javascript', '// 注释', 'function sum(items) {', '  return items.length', '}', '```', '',
   '$$', 'x^2', '$$', ''
@@ -54,7 +56,19 @@ const openExport = async (label) => {
   await chooseContextExportFormat(evaluate, label)
 }
 // Shared by both formats: the snapshot's figure, code rows and colours.
+const sideOf = (html, text) => {
+  const tag = html.match(new RegExp(`<t[dh]([^>]*)>(?:<p[^>]*>)?${text}<`))
+  assert.ok(tag, `cell ${text}`)
+  return tag[1].match(/text-align:\s*(\w+)/)?.[1] || ''
+}
+const checkTables = (html, where, header = '') => {
+  const sides = (...cells) => cells.map((text) => sideOf(html, text)).join(' ')
+  assert.equal(sides('无', '中', '右'), `${header} center right`, `${where}: header cells`)
+  assert.equal(sides('n1', 'l1', 'c1', 'r1'), '  center right', `${where}: columns`)
+  assert.equal(sides('h1', 'h2', 'h3'), 'center right ', `${where}: raw HTML table`)
+}
 const checkSnapshot = (html, where) => {
+  checkTables(html, where)
   assert.ok(!/<input/i.test(html), `${where}: no <input> (the caption box)`)
   assert.match(html, /<figure><img [^>]*><figcaption>图片说明文字<\/figcaption><\/figure>/, `${where}: image + caption as figure`)
   const rows = html.match(/class="hm-code-line"/g) || []
@@ -69,6 +83,10 @@ try {
   await sleep(1200)
   await mainEval(`(() => { const { dialog, shell } = require('electron'); const path = require('path'); dialog.showSaveDialog = async (_w, o) => ({ canceled: false, filePath: path.join(${JSON.stringify(root)}, path.basename((o || _w).defaultPath)) }); shell.openPath = async () => ''; return 1 })()`)
   await evaluate('window.__HORSEMD_TEST_CAPTURE_PDF__ = true')
+
+  const copied = await evaluate(`(() => { const e = [...document.querySelectorAll('.ProseMirror')].find((n) => n.offsetParent); e.focus(); getSelection().selectAllChildren(e)
+    const d = new DataTransfer(); e.dispatchEvent(new ClipboardEvent('copy', { clipboardData: d, bubbles: true, cancelable: true })); getSelection().collapse(e.querySelector('p').firstChild, 0); return [...new DOMParser().parseFromString(d.getData('text/html'), 'text/html').querySelectorAll('td,th')].map(n=>n.outerHTML).join('') })()`)
+  checkTables(copied, 'copy', 'left')
 
   // PDF: the preview's snapshot.
   await openExport('PDF')

@@ -16,6 +16,7 @@ import { inlineCodeSchema } from '@milkdown/kit/preset/commonmark'
 import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm'
 import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import remarkFrontmatter from 'remark-frontmatter'
+import { codeWrapExtension } from '../lib/code-wrap.js'
 import { tabAtCursorKeymap } from './editor-codeblock-tab.js'
 import { renderHtmlNodeView, remarkMergeInlineHtml } from './editor-html.js'
 import { createAngleAutolinkInputPlugin, remarkUnwrapNonAsciiAutolinks } from './editor-autolink.js'
@@ -166,7 +167,7 @@ export function createConfiguredCrepe({
         noResultText: t('code.noLanguage'),
         previewToggleText: (previewOnly) =>
           previewOnly ? t('mermaid.editCode') : t('mermaid.hideCode'),
-        extensions: [tabAtCursorKeymap]
+        extensions: [tabAtCursorKeymap, codeWrapExtension]
       },
       [Feature.Latex]: {
         katexOptions: {

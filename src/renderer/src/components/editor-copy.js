@@ -1,3 +1,4 @@
+import { cellAlign } from '../lib/table-cell-align.js'
 // Rich-text copy: inline a curated set of light-theme styles onto cloned content
 // so pasted output keeps its formatting in apps that ignore external CSS
 // (WeChat, email, Notion…).
@@ -250,8 +251,10 @@ export function inlineRichStyles(root, { selectionOrderedLists = false } = {}) {
       }
       return
     }
+    const align = cellAlign(el)
     const style = COPY_STYLES[tag]
     if (style) el.setAttribute('style', style)
+    if (align) el.style.textAlign = align
   })
   unwrapScaffoldingContainers(root)
   flattenListItemContents(root)

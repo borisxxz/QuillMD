@@ -1,3 +1,4 @@
+import { cellAlign } from '../lib/table-cell-align.js'
 import { loadKatex } from '../lib/katex-lazy.js'
 import { highlightCodeLines } from '../lib/export-code-highlight.js'
 import { renderMermaidForExport } from './editor-mermaid.js'
@@ -434,6 +435,7 @@ const stripEditorAttributes = (clone) => {
     const measuredTable = el.closest('table[data-hm-pdf-table-layout="measured"]')
     const preserveTableStyle = measuredTable &&
       (el === measuredTable || (el.tagName === 'COL' && el.hasAttribute('data-hm-pdf-column')))
+    const align = cellAlign(el)
     const keptClasses = [...el.classList].filter((cls) => SAFE_EXPORT_CLASS_RE.test(cls))
     const preserveWordStyle =
       keptClasses.includes('hm-html-span') ||
@@ -453,6 +455,7 @@ const stripEditorAttributes = (clone) => {
         el.removeAttribute('style')
       }
     }
+    if (align) el.style.textAlign = align
     el.removeAttribute('contenteditable')
     ;[...el.attributes].forEach((attribute) => {
       if (

@@ -260,6 +260,7 @@ export const DEFAULT_SETTINGS = {
   // Wide tables scroll by default. Readers who prefer a print-like layout can
   // opt into wrapping every column into the current writing width instead.
   tableAutoWrap: false,
+  codeBlockWrap: true,
   // Strict offline mode. Main also persists this in userData/offline-mode.json
   // so startup update checks / automatic sync know it before the renderer mounts.
   offlineMode: false,
@@ -288,7 +289,7 @@ function normalizeThemeId(value, fallback) {
   return resolveThemeId(value, fallback)
 }
 
-function normalizeFontSize(s) {
+export function normalizeFontSize(s) {
   const n = Number(s)
   if (!Number.isFinite(n)) return DEFAULT_FONT_SIZE
   return Math.min(FONT_SIZE_MAX, Math.max(FONT_SIZE_MIN, Math.round(n)))
@@ -362,6 +363,7 @@ export function loadSettings() {
       mobileReadOnly: raw.mobileReadOnly === true,
       readingMode: raw.readingMode === true,
       tableAutoWrap: raw.tableAutoWrap === true,
+      codeBlockWrap: raw.codeBlockWrap !== false,
       offlineMode: raw.offlineMode === true,
       showFormatToolbar: raw.showFormatToolbar !== false,
       pageView: raw.pageView === true,

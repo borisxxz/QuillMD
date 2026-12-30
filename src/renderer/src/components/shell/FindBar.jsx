@@ -80,7 +80,7 @@ export default function FindBar({
           className={find.regexError ? 'findbar-input-invalid' : ''}
           rows={textareaRows(find.query)}
           value={find.query}
-          placeholder={t('find.placeholder')}
+          placeholder={t('find.placeholder')} aria-label={t('find.placeholder')}
           title={find.regexError ? t('find.regexInvalid') : undefined}
           onChange={(e) => onQuery(e.target.value)}
           onKeyDown={handleFindKey}
@@ -91,22 +91,23 @@ export default function FindBar({
             className="findbar-toggle"
             aria-pressed={!!find[toggle.key]}
             title={toggle.title}
+            aria-label={toggle.title}
             disabled={toggle.disabled && !find[toggle.key]}
             onClick={() => onToggleOption(toggle.key)}
           >
             {toggle.icon ? <Icon name={toggle.icon} size={14} /> : toggle.label}
           </button>
         ))}
-        <span className="findbar-count">
+        <span className="findbar-count" aria-live="polite">
           {find.query ? `${find.active}/${find.matches}` : ''}
         </span>
-        <button title={t('find.prev')} onClick={() => onPrev(true)}>
+        <button title={t('find.prev')} aria-label={t('find.prev')} onClick={() => onPrev(true)}>
           <Icon name="chevron-up" size={14} />
         </button>
-        <button title={t('find.next')} onClick={() => onNext(false)}>
+        <button title={t('find.next')} aria-label={t('find.next')} onClick={() => onNext(false)}>
           <Icon name="chevron-down" size={14} />
         </button>
-        <button title={t('find.close')} onClick={onClose}>
+        <button title={t('find.close')} aria-label={t('find.close')} onClick={onClose}>
           <Icon name="close" size={14} />
         </button>
       </div>
@@ -118,7 +119,7 @@ export default function FindBar({
           ref={replaceInputRef}
           rows={textareaRows(find.replace)}
           value={find.replace}
-          placeholder={t('find.replace.placeholder')}
+          placeholder={t('find.replace.placeholder')} aria-label={t('find.replace.placeholder')}
           onChange={(e) => onReplaceText(e.target.value)}
           onKeyDown={handleReplaceKey}
         />
