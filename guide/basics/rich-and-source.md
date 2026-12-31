@@ -12,6 +12,10 @@ description: 在 QuillMD 富文本和 Markdown 源码之间切换，并保持光
 ![QuillMD 源码模式](/images/v0.0.3/source-mode.png)
 <span class="image-caption">源码模式保留 Markdown 标记，适合检查语法、批量编辑或处理复杂结构。</span>
 
+## 段内留空行（开发版）
+
+在普通段落中连续按两次 `Shift+Enter`，再输入后面的文字，可在同一段内空出一行。切换到源码时，空行上可能有一个单独的反斜线（`\`）。它表示 Markdown 的显式换行，删除后可能改变段落结构。要开始新段落，直接按 `Enter`。
+
 ## 两种切换行为
 
 QuillMD 会根据你是否正在编辑决定定位方式：

@@ -191,11 +191,9 @@ macOS 用 `titleBarStyle: 'hiddenInset'`，红绿灯（关/最小/最大）浮�
 
 ## bug 11：卸载会连带删掉用户文件
 
-**现象**：把 Markdown 笔记存在安装目录旁边，卸载 HorseMD 时会被一并清空。
+QuillMD 允许在 Windows 安装向导中更改安装目录，用户文件可能与程序文件共存。v0.0.1 到 v0.0.6 的 `build/installer.nsh` 沿用相同的清理逻辑。覆盖更新或卸载时，`hmRemoveShippedFiles` 会根据扩展名删除顶层文件，并递归清理 `resources`、`locales` 和 `swiftshader`。它无法判断这些文件是否由用户添加。
 
-**根因**：NSIS 卸载默认对安装目录做整体递归删除。
-
-**修复**（`build/installer.nsh`）：卸载器只删 HorseMD 自己装进去的文件，保留用户文件；同时把安装位置固定到**专属的 per-user 目录**，避免被装进用户自己的文件夹里。属于 Windows 专有，不影响 macOS。
+升级时即使更换安装路径，也可能先运行已安装的旧卸载器。开发版源码修复不会追溯修改这些程序。更新或卸载前请先独立备份，核实备份后将个人文件移出程序目录。新安装器的适用范围与测试边界见 [Windows 安装路径说明](./windows-install-path.md)。
 
 ---
 

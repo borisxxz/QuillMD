@@ -1010,7 +1010,8 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
     // Rows of a table are frames for cells; cells are matched positionally.
     // Elsewhere, editor-only empty paragraphs (Milkdown's trailing paragraph,
     // a just-emptied block) have no encoding and take no part in the diff.
-    const isEditorOnly = (node) => isBlankParagraph(node)
+    const transientBreaks = new Set()
+    const isEditorOnly = (node) => isBlankParagraph(node) || transientBreaks.has(node)
     // Top level, a paragraph whose text was deleted keeps its line (Typora:
     // `A\n\nX\n\nB` with X emptied saves `A\n\n\n\nB`): the empty paragraph
     // standing in the authored paragraph's slot stays in the diff so only the
@@ -1020,6 +1021,15 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
       let lastO = -1
       let lastN = -1
       for (const [oldIndex, newIndex] of [...diffSequences(oldNodes, newNodes), [oldNodes.length, newNodes.length]]) {
+        // A newly emptied top-level paragraph can contain only Shift+Enter
+        // breaks. Printing it as a block inserts its separator again on every
+        // flush. Only inspect unmatched nodes, keeping authored runs intact.
+        for (let i = lastN + 1; i < newIndex; i++) {
+          const node = newNodes[i]
+          if (node.type.name === 'paragraph' && node.childCount && node.content.content.every(child =>
+            /^hard_?break$/.test(child.type.name) && !child.marks.length
+          )) transientBreaks.add(node)
+        }
         if (oldIndex - lastO === newIndex - lastN) {
           for (let offset = 1; lastO + offset < oldIndex; offset += 1) {
             const before = oldNodes[lastO + offset]
@@ -1102,7 +1112,7 @@ export function reprintSource({ source, editorDoc, previousDoc = null, parse, pa
           // shape — reprint the whole item (seed 87: `- [ ] - [ ] x`).
           if (name === 'list_item' && gap.oldFrom + offset === 0 && before.isTextblock !== after.isTextblock) return false
           // Emptied paragraph: no encoding — remove it with its separator.
-          if (isBlankParagraph(after) && !isBlankParagraph(before)) {
+          if (isEditorOnly(after) && !isBlankParagraph(before)) {
             if (emptiedSlots.has(after)) {
               // Keep the line and its blank-line separators; drop the text.
               replace(startOf(md), endOf(md), '')

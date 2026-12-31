@@ -61,19 +61,37 @@ const doc = schema.node('doc', null, [
 ])
 const processor = unified().use(remarkParse).use(remarkGfm).use(remarkMath)
 let parses = 0
-const remark = { parse: (text) => { parses++; return processor.parse(text) }, runSync: (...args) => processor.runSync(...args) }
+const makeRemark = () => ({ parse: (text) => { parses++; return processor.parse(text) }, runSync: (...args) => processor.runSync(...args) })
 const positions = [1, 2, 3, 4, 5, 6, 7, 8]
+// The scalar mapper caches blocks by Markdown and processor identity. Measure
+// cold and warm scalar lookups separately, then use a fresh key for the scope.
 let start = performance.now()
-const original = positions.map((pos) => pmPosToMarkdownOffset(markdown, pos, doc, remark))
-const beforeMs = performance.now() - start
-assert.equal(parses, 8)
+const original = positions.map((pos) => pmPosToMarkdownOffset(markdown, pos, doc, makeRemark()))
+const coldMs = performance.now() - start
+const coldParses = parses
+assert.equal(coldParses, 8, 'a new processor identity must not reuse another processor’s blocks')
+parses = 0
+const shared = makeRemark()
+start = performance.now()
+const warm = positions.map((pos) => pmPosToMarkdownOffset(markdown, pos, doc, shared))
+const scalarMs = performance.now() - start
+const scalarParses = parses
+assert.deepEqual(warm, original, 'scalar block reuse must preserve offsets')
+assert.equal(scalarParses, 1, 'one processor must parse the same source once')
+if (!input) assert.deepEqual(original, positions.map((pos) => pos + 1), 'heading prefix must be accounted for')
 parses = 0
 const actualScope = createScopedMarkdownOffsetResolver()
+const remark = makeRemark()
 start = performance.now()
 const cached = actualScope.run(() => positions.map((pmPos) => actualScope.resolve({ markdown, pmPos, doc, remark })))
-const afterMs = performance.now() - start
+const scopedMs = performance.now() - start
 assert.deepEqual(cached, original, 'prepared maps must preserve every scalar offset')
 assert.ok(cached.every(Number.isFinite), 'heading offsets must be proven')
 assert.equal(parses, 1, 'eight offset requests must parse full source once')
 console.log('PASS source-map scope: identity isolation, nested scope, exception cleanup, bounded cache, null result, exact offsets')
-console.log(JSON.stringify({ benchmark: 'full-source map construction, two-block target model (not UI latency)', characters: markdown.length, offsetRequests: 8, parsesBefore: 8, parsesAfter: 1, beforeMs: Math.round(beforeMs), afterMs: Math.round(afterMs) }))
+const scopedParses = parses
+assert.equal(pmPosToMarkdownOffset(markdown + '\n', positions[0], doc, remark), original[0])
+assert.equal(parses, 2, 'changed Markdown must be parsed even with the same processor')
+assert.equal(pmPosToMarkdownOffset(markdown, positions[0], doc, remark), original[0])
+assert.equal(parses, 2, 'the unchanged original must still hit its cache entry')
+console.log(JSON.stringify({ benchmark: 'full-source map construction, two-block target model (not UI latency)', characters: markdown.length, offsetRequests: 8, coldParses, scalarParses, scopedParses, coldMs: Math.round(coldMs), scalarMs: Math.round(scalarMs), scopedMs: Math.round(scopedMs) }))

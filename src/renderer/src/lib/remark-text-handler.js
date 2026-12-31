@@ -42,7 +42,17 @@ const unescapeLoneTildes = (text) => {
 }
 
 export function safeTrailingWhitespaceTextHandler(node, parent, state, info) {
-  return unescapeLoneTildes(textHandler(node, parent, state, info))
+  const value = unescapeLoneTildes(textHandler(node, parent, state, info))
+  if (parent?.type !== 'paragraph' || !value.includes('\n')) return value
+  // A legacy &#10; next to a soft break also parses as an inline newline.
+  // Printing both literally would split the paragraph during validation.
+  // Milkdown may emit each soft break as its own text node. A newly edited
+  // gap has explicit break nodes and never passes through this branch.
+  const index = state.indexStack?.at(-1)
+  const previous = parent.children?.[index - 1]
+  const followsSoft = previous?.type === 'text' && previous.value.endsWith('\n')
+  return value.replace(/\n/g, (match, at) =>
+    (at === 0 ? followsSoft : value[at - 1] === '\n') ? '&#10;' : match)
 }
 
 function textHandler(node, parent, state, info) {

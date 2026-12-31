@@ -41,6 +41,10 @@ export function tableCellBreakHandler(node, parent, state, info) {
     const isBreak = (child) => child?.type === 'break'
     const leading = parent.children.slice(0, index).every(isBreak)
     const trailing = parent.children.slice(index + 1).every(isBreak)
+    // An empty paragraph has no text to continue. Keep the same blank lines
+    // as soft breaks produced here before normalization. A backslash without
+    // following text would reopen as a literal character in either style.
+    if (parent.type === 'paragraph' && leading && trailing) return '\n'
     if ((leading || trailing) && parent.children.some((child) => !isBreak(child))) return ''
   }
   // A heading is one line: `  \n` would end it and start a paragraph. Spell a

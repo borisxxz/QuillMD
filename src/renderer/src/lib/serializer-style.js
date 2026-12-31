@@ -156,7 +156,15 @@ export const createSerializerStyleHolder = (initialMarkdown) => {
 // where a literal trailing backslash is content, not syntax.
 const rewriteHardBreaks = (markdown, spelling) => {
   if (spelling === '\\' || !markdown) return markdown
-  return mapSyntaxLines(markdown, (line) => (line.endsWith('\\') ? `${line.slice(0, -1)}  ` : line))
+  return mapSyntaxLines(markdown, (line) => {
+    // Like HorseMD 3e797a5 styledHardBreak, keep the backslash on an
+    // otherwise empty line, including quote markers and list indentation.
+    if (!line.endsWith('\\') || /^[ \t>]*\\$/.test(line)) return line
+    // Pairs encode literal backslashes. Only an odd final one is a break.
+    let start = line.length - 1
+    while (start && line[start - 1] === '\\') start--
+    return (line.length - start) % 2 ? `${line.slice(0, -1)}  ` : line
+  })
 }
 
 // Calls `map(line)` for every line that is Markdown syntax and keeps the

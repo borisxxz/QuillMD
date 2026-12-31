@@ -9,7 +9,17 @@
 ; Registry entries are written under HKCU\Software\Classes (per-user) so they
 ; work without admin rights, matching the per-user install.
 
+!include "${__FILEDIR__}\installer-path.nsh"
+!include "${__FILEDIR__}\installer-guard.nsh"
+
 !macro customInstall
+  !ifndef QUILL_SAFE_INSTALL
+    !error "Missing QuillMD installSection.nsh patch. Run patch-nsis-multiuser.mjs."
+  !endif
+  ; extractUsing7za can ignore a final copy error. Do not clean up a previous
+  ; version until the archive, icons and new uninstaller all match on disk.
+  !insertmacro quillVerifyWrites
+  !insertmacro quillRemoveObsolete
   ; Right-clicking a folder
   WriteRegStr HKCU "Software\Classes\Directory\shell\QuillMD" "" "Open with QuillMD"
   WriteRegStr HKCU "Software\Classes\Directory\shell\QuillMD" "Icon" "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
@@ -26,38 +36,27 @@
   DeleteRegKey HKCU "Software\Classes\Directory\Background\shell\QuillMD"
 !macroend
 
-; Replaces electron-builder's default "RMDir /r $INSTDIR" — which would wipe the
-; WHOLE install folder. Because the install directory is now user-selectable
-; (allowToChangeInstallationDirectory), a user might install into a folder that
-; also holds their own files. So removal is SURGICAL in BOTH cases — update and
-; real uninstall — deleting only the files we shipped. The wildcard deletes cover
-; Electron's entire payload (exe, *.dll/*.pak/*.bin/*.dat, locales/, resources/
-; incl. app.asar, swiftshader/), so updates still get a clean slate; anything the
-; user added (notes, etc.) is left untouched, and the final non-recursive RMDir
-; removes the folder only if it ends up empty.
-!macro hmRemoveShippedFiles
-  Delete "$INSTDIR\${APP_EXECUTABLE_FILENAME}"
-  Delete "$INSTDIR\${UNINSTALL_FILENAME}"
-  Delete "$INSTDIR\*.dll"
-  Delete "$INSTDIR\*.pak"
-  Delete "$INSTDIR\*.bin"
-  Delete "$INSTDIR\*.dat"
-  Delete "$INSTDIR\*.json"
-  Delete "$INSTDIR\*.html"
-  Delete "$INSTDIR\*.txt"
-  RMDir /r "$INSTDIR\locales"
-  RMDir /r "$INSTDIR\resources"
-  RMDir /r "$INSTDIR\swiftshader"
-!macroend
-
+; A copied, modified or redirected uninstaller must not clean another tree.
 !macro customRemoveFiles
-  ${if} ${isUpdated}
-    ; Update / overwrite-install: surgical removal (keep user files), then the
-    ; installer writes the new version's files back in.
-    !insertmacro hmRemoveShippedFiles
-  ${else}
-    ; Real uninstall: same surgical removal, then drop the folder if it's empty.
-    !insertmacro hmRemoveShippedFiles
-    RMDir "$INSTDIR"
-  ${endif}
+  Var /GLOBAL quillSelf
+  StrCpy $0 "$INSTDIR"
+  Call un.quillValidatePath
+  StrCpy $INSTDIR "$0"
+  StrCpy $0 "$INSTDIR\${UNINSTALL_FILENAME}"
+  Call un.quillAttributes
+  StrCmp $1 0 0 quillRefuseRemoval
+  ${StdUtils.HashFile} $quillSelf "SHA2-256" "$EXEPATH"
+  StrLen $3 $quillSelf
+  StrCmp $3 64 0 quillRefuseRemoval
+  ${StdUtils.HashFile} $2 "SHA2-256" "$0"
+  StrCmp $2 $quillSelf 0 quillRefuseRemoval
+  !insertmacro quillRemovePayload
+  !insertmacro quillRemoveFile "\${UNINSTALL_FILENAME}" "$quillSelf"
+  SetOutPath "$TEMP"
+  !insertmacro quillRemoveEmpty ""
+  Goto quillRemovalDone
+quillRefuseRemoval:
+  SetErrorLevel 1638
+  Quit
+quillRemovalDone:
 !macroend

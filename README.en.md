@@ -136,6 +136,8 @@ Grab the latest installer from [GitHub Releases](https://github.com/borisxxz/Qui
 2. If a blue **SmartScreen** "Windows protected your PC" prompt appears, click **More info → Run anyway**.
 3. Follow the installer (you can choose the install folder), then launch from Start menu / desktop.
 
+> **Back up personal files outside the installation folder before updating or uninstalling.** The Windows uninstallers shipped with v0.0.1 through v0.0.6 can remove text, HTML and JSON files and entire subfolders in that folder. Even if you choose a different installation folder, setup may run the previous uninstaller first. Verify your backup and move documents and attachments out of the program folder. Changes in the development version do not modify an older uninstaller already on your PC.
+
 > Signing & notarization are planned — see the [CHANGELOG](./CHANGELOG.md).
 
 ### 🐧 Linux

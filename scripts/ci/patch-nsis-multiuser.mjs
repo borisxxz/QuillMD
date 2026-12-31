@@ -14,6 +14,7 @@
 import { access, readFile, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
+import { patchInstaller, templates } from './nsis-template.mjs'
 
 const require = createRequire(import.meta.url)
 const appBuilderLib = dirname(require.resolve('app-builder-lib/package.json'))
@@ -23,6 +24,12 @@ const MARKER = 'QuillMD PATCH: known-folder lookup removed'
 const SYSTEM_BLOCK_RE = /(?:\r?\n)?[ \t]*System::Store S[\s\S]*?[ \t]*System::Store L[ \t]*(?=\r?\n)/g
 
 async function main() {
+  for (const name of Object.keys(templates)) {
+    const path = join(dirname(template), name)
+    const original = await readFile(path, 'utf8')
+    const next = patchInstaller(name, original)
+    if (next !== original) await writeFile(path, next, 'utf8')
+  }
   await access(template)
   let text = await readFile(template, 'utf8')
   if (text.includes(MARKER)) {

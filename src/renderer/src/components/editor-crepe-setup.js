@@ -34,6 +34,7 @@ import {
 } from './editor-tablebreak.js'
 import { mathPreviewPlugin } from './editor-math-preview.js'
 import { oneLineBlocksPlugin } from './editor-one-line-blocks.js'
+import { emptyLineBreaksPlugin } from './editor-empty-line-breaks.js'
 import { createInlineMathEditingPlugin } from './editor-inline-math.js'
 import { createSlashPlugin, disableCrepeSlash } from './editor-slash-menu.js'
 import { toolbarAutohidePlugin } from './editor-toolbar-autohide.js'
@@ -125,6 +126,7 @@ export function createConfiguredCrepe({
   getInlineMathDeleteMode,
   markUserEdit,
   isReadOnly,
+  isProgrammaticChange,
   onFrontmatterValueChange,
   onInlineCodeValueChange,
   onSlashCommand,
@@ -272,6 +274,10 @@ export function createConfiguredCrepe({
       tableBreakKeymap(),
       // Cells and headings are one line: no soft breaks in them (#171).
       oneLineBlocksPlugin(),
+      emptyLineBreaksPlugin({
+        isProgrammaticChange,
+        softBreaksShown: () => document.body.classList.contains('hm-preserve-soft-breaks')
+      }),
       // #152: merged cells from Excel / web tables split into a plain grid.
       // A plugin, not an editorViewOptionsCtx prop: that one would replace
       // Milkdown's paste-rule runner (its empty-header-row fix runs first).

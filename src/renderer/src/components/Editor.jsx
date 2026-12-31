@@ -2065,6 +2065,9 @@ export default function Editor({
       getMarkdownSyntax: () => markdownSyntaxRef.current || {},
       markUserEdit,
       isReadOnly: () => readOnlyRef.current,
+      isProgrammaticChange: () => !ready || appending || Boolean(
+        programmaticReplaceRef.current || viewRef.current?.composing || readOnlyRef.current
+      ),
       onFrontmatterValueChange: handleFrontmatterValueChange,
       onInlineCodeValueChange: handleInlineCodeValueChange,
       onSlashCommand: handleSlashCommand,

@@ -2,6 +2,25 @@
 
 本项目基于 杨庭毅 的 HorseMD（MIT 协议）独立维护，保留原作者版权与许可证声明；独立管理版本、更新源与发布权限。可以逐项引入上游功能，经本地回归检查后合入。
 
+## 2026-12-31 上游增量
+
+本轮在 QuillMD `599be36` 上核对 HorseMD [24c33cc 到 3e797a5 的两个提交](https://github.com/BND-1/horseMD/compare/24c33cc18bc333630e1405973429e1463d83f152...3e797a544bc32d32083139957f35464deb1e3fee)。上游有 83 项文件变更。旧文件中，只有 `useGlobalSearch.js` 与本地基线字节相同，而它依赖新的编辑器查找接口。以下按功能适配，沿用 QuillMD 的应用版本、Electron 34、依赖锁、更新来源和发布流程。
+
+### 本地适配
+
+- [Windows 安装路径](https://github.com/BND-1/horseMD/commit/125dc68e909e6e614ec98b26e49e9cd331de4474)涉及 electron-builder 再次读取 `/D=` 时截掉空格后的内容。QuillMD 旧版自动更新不传这个参数，显式指定安装路径时仍受影响。开发版单独处理命令行路径。没有迁移或删除历史目录的步骤。安装、覆盖和卸载的限制见 [Windows 安装路径说明](./docs/windows-install-path.md)。
+- QuillMD v0.0.1 至 v0.0.6 的 Windows 清理脚本会通配删除若干类型的文件，并递归清理部分子目录。开发版从安装载荷生成清单，原地升级前按历史清单核实文件，写入后再校验。新卸载器按文件路径及内容清理并保留额外文件。用户直接运行已装的旧卸载器仍会执行旧逻辑，需先独立备份并移出个人文件。
+- [导出控件与窗口拖动区域](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/styles/app.css#L657-L669)对应上游 #220。主窗口内的 PDF、HTML 导出中心以及盖住活动栏的弹窗、菜单和编辑工具明确排除窗口拖动。导出中心标题栏仍能拖窗。独立 PNG 预览拥有自己的窗口和资源，继续单独验收。
+- [段内连续换行](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/components/editor-empty-line-breaks.js)按本次编辑触及的范围处理。空行上的反斜线需与本地序列化风格和原文保护兼容。打开文件、切换模式和程序恢复文档不能批量重写旧内容。表格与标题继续使用本地的专用输入规则。
+- 本地回归入口为 `npm run test:nsis-install-path` 和 `npm run test:empty-line-breaks`。桌面构建后运行 `npm run test:empty-line-breaks-ui`、`npm run test:export-switch-ui` 和 `npm run test:image-preview-ui`。CDP 发送的点击会绕过系统的拖窗判断，导出测试同时检查控件位置上的拖动区域。
+
+### 仍需独立适配
+
+- [整篇文档查找](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/lib/document-find.js)能定位尚未渲染的代码行。当前富文本查找只覆盖已渲染的代码。在 400 行合成代码块中，第 270 行的唯一关键词在富文本中显示 `0/0`，切到源码后显示 `1/1`。可保留查找栏，按 `Ctrl/Cmd+/` 切换源码，替换前重新确认范围。未来接入需要把模型位置与本地匹配的起止位置互相映射，同时覆盖选区、跨段、全字、大小写、Unicode 大小写展开、正则捕获组、过期结果和长代码滚动定位。直接套用固定长度匹配会使替换位置偏移。
+- [笔记库查找](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/main/note-folder.js)会识别祖先目录中的笔记库标记，必要时遍历上级目录。本地只在已打开标签和用户加入的工作区内解析双链。扩展范围前需明确用户授权、网络卷和遍历上限。
+- [Markmap](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/lib/markmap.js)涉及新增解析和渲染依赖、节点交互、SVG 安全处理与多种导出格式。当前仍作为代码块处理，待完成离线资源、长文性能及 PDF、HTML、图片和 Word 一致性检查后再接入。
+- [AI 聊天](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/guide/ai/chat.md#L91-L132)的推理强度、模型能力查询、上下文用量及手动或自动 `/compact` 依赖上游的聊天界面和服务。本地保留请求约定、选区快照与改写提案校验。接入前须隔离凭据，明确文档和附件的发送范围，保证主进程严格离线与取消生效，并核对摘要额外请求及草稿恢复。本轮未增加 AI 服务或外发请求。
+
 ## 2026-12-30 上游兼容性记录
 
 本次比对 `BND-1/horseMD` 的 `main` 快照 `24c33cc18bc333630e1405973429e1463d83f152`。本地初始导入没有可验证的共同祖先，以相近的 `62d3078` 作为参考，三方试合并出现 61 个文件冲突。

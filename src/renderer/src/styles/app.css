@@ -551,6 +551,20 @@ button:focus-visible,
   to { opacity: 1; transform: scale(1); }
 }
 
+/* Native window dragging looks at regions even when an overlay covers
+   the activity bar (#220). Exclude the whole layer, including gaps inside
+   switches. The export header still defines its own drag region. */
+:where(
+  .hm-pdf-studio, .hm-pandoc-status, .hm-pdf-modal, .hm-image-lightbox,
+  .palette-overlay, .sync-preview, .menu-backdrop, .hm-rename-modal,
+  .hm-sync-report-backdrop, .hm-sync-report, .hm-history-backdrop, .hm-history,
+  .context-menu, .tab-ctxmenu, .context-submenu, .block-ctxmenu, .block-switch-menu,
+  .block-menu-submenu, .settings-font-menu, .update-toast, .findbar, .hm-pop,
+  .qm-fmt-pop, .qm-fn-drawer, .qm-table-toolbar, .qm-table-color-pop, .qm-img-caption-pop
+) {
+  -webkit-app-region: no-drag;
+}
+
 /* Activity Bar — VSCode style */
 .activity-bar {
   grid-row: 1 / -1;
