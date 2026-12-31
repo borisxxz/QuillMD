@@ -5,8 +5,10 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { archiveEntries, inventory, readHistory, renderInventory } from './ci/nsis-payload.mjs'
 import { patchInstaller, templates } from './ci/nsis-template.mjs'
+import { verifyLegacyInventoryPins } from './test-legacy-windows.mjs'
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)))
+verifyLegacyInventoryPins(root)
 const nsis = join(dirname(createRequire(import.meta.url).resolve('app-builder-lib/package.json')), 'templates/nsis')
 const read = name => readFileSync(name, 'utf8').replaceAll('\r\n', '\n')
 const source = name => read(join(root, name))
