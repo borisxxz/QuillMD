@@ -1,5 +1,5 @@
-// Local scratchpad only. These plain-text labels are for the clipboard, never
-// sent as messages to a provider or applied as edits to a document.
+// Manual scratchpad. Clipboard labels stay local. The separate optional model
+// review prepares its own explicit set of role/content pairs.
 export const MESSAGE_LIMIT = 60000
 export const CONTEXT_LIMIT = 200000
 export const MESSAGE_COUNT = 64

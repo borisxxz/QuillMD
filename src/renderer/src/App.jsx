@@ -1055,6 +1055,7 @@ export default function App() {
     return activeId
   }
   const localAi = useLocalAiContext({
+    offlineMode, localChatApi: window.api,
     pickEditableId, tabsRef, tabs, sourceTextareas, editorApis, home, lang, outlineId, outlineSourceMode
   })
 

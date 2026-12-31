@@ -75,9 +75,10 @@ options.editorApis.current.right = null
 assert.equal(readLocalSelection('right', options).error, 'noSelection')
 assert.equal(reads, 2)
 
-// The sole intentional boundary crossing is the existing write-only helper,
-// invoked explicitly by the preview button. No renderer service or persistence.
-for (const path of ['lib/local-ai-context.js', 'hooks/useLocalAiContext.jsx', 'components/LocalAiContext.jsx']) {
+// Renderer networking, storage and the global bridge stay outside these
+// modules. Only the injected local chat API and explicit copy helper are used.
+for (const path of ['lib/local-ai-context.js', 'hooks/useLocalAiContext.jsx', 'components/LocalAiContext.jsx',
+  'lib/local-model-chat.js', 'components/LocalModelChat.jsx']) {
   const code = await readFile(new URL('../src/renderer/src/' + path, import.meta.url), 'utf8')
   assert.doesNotMatch(code, /\b(?:fetch|WebSocket|XMLHttpRequest|localStorage|sessionStorage|indexedDB|dangerouslySetInnerHTML|innerHTML|getMarkdown|replaceMarkdown|navigator|window\.api)\b/)
 }
@@ -119,3 +120,4 @@ try {
   delete globalThis.window
 }
 console.log('PASS local AI context: role and length guards, estimates, non-destructive summaries, pane isolation, local-only boundary')
+await import('./test-local-model-chat.mjs')

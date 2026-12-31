@@ -34,18 +34,19 @@ dialog.local-ai {
   display: grid;
   grid-template-columns: 1fr 1fr;
 }
-.local-ai section {
+.local-ai .lai-editor { margin: 0; border: 0; }
+.local-ai :is(section, .lai-editor) {
   display: flex;
   flex-direction: column;
   min-width: 0;
   padding: 16px 18px;
   gap: 10px;
 }
-.local-ai section + section {
+.local-ai .lai-editor + section {
   background: var(--bg-editor);
   border-left: 1px solid var(--border-soft);
 }
-.local-ai :is(button, select, textarea) {
+.local-ai :is(button, select, textarea, input[type="text"]) {
   font: inherit;
   color: var(--text);
   background: var(--bg-editor);
@@ -63,10 +64,17 @@ dialog.local-ai {
   cursor: pointer;
 }
 .local-ai .lai-primary { background: var(--accent-soft); border-color: var(--accent); }
-.local-ai button:disabled { opacity: 0.55; cursor: default; }
+.local-ai :is(button, textarea, select):disabled { opacity: 0.55; cursor: default; }
 .local-ai button:enabled:hover { box-shadow: var(--focus-ring); }
 .local-ai :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.local-ai textarea { width: 100%; resize: vertical; user-select: text; }
+.local-ai textarea, .local-ai input[type="text"] { width: 100%; user-select: text; }
+.local-ai textarea { resize: vertical; }
+.local-ai .lai-address { display: grid; grid-template-columns: 1fr 2fr; gap: 8px; }
+.local-ai .lai-address label { min-width: 0; }
+.local-ai .lai-model input[type="checkbox"] { accent-color: var(--accent); }
+.local-ai .lai-model .lai-list { padding: 3px; }
+.local-ai .lai-endpoint { display: grid; gap: 3px; overflow-wrap: anywhere; user-select: text; }
+.local-ai .lai-endpoint code { font: 13px/1.5 var(--font-mono); }
 .local-ai .lai-danger { color: var(--danger); }
 .local-ai progress {
   display: block;
@@ -108,7 +116,7 @@ dialog.local-ai {
 }
 @media (max-width: 720px) {
   .local-ai .lai-body { grid-template-columns: minmax(0, 1fr); }
-  .local-ai section + section { border-left: 0; border-top: 1px solid var(--border-soft); }
+  .local-ai .lai-editor + section { border-left: 0; border-top: 1px solid var(--border-soft); }
   .local-ai header { position: sticky; top: 0; background: var(--bg-elevated); z-index: 1; }
-  .local-ai header, .local-ai footer, .local-ai section { padding: 10px; }
+  .local-ai header, .local-ai footer, .local-ai section, .local-ai .lai-editor { padding: 10px; }
 }

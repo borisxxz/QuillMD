@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, Menu, shell, net, safeStorage, session, clipboard, Tray, nativeImage, globalShortcut } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, shell, net, safeStorage, session, clipboard, Tray, nativeImage, globalShortcut } from 'electron'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { dirname, join, basename, extname, resolve, sep } from 'node:path'
 import fs from 'node:fs/promises'
@@ -10,6 +10,7 @@ import { registerDocumentIpc } from './documents.js'
 import { createUiZoom } from './ui-zoom.js'
 import { registerSettingsWindow } from './settings-window.js'
 import { registerComparisonWindows } from './comparison-windows.js'
+import { registerLocalChatIpc } from './local-chat.js'
 import { registerFileSystemIpc } from './filesystem.js'
 import { registerSyncWorkspaceIpc } from './sync-workspaces.js'
 import { registerSyncServiceIpc, SyncService } from './sync-service.js'
@@ -381,6 +382,10 @@ function sendToRenderer(channel, payload) {
 const isTrustedMainSender = (event) =>
   Boolean(mainWindow && !mainWindow.isDestroyed() && event?.sender?.id === mainWindow.webContents.id)
 const isMainFrame = (event) => isTrustedMainSender(event) && event.senderFrame === event.sender.mainFrame
+const localChat = registerLocalChatIpc({
+  ipcMain, dialog, isMainFrame, getMainWindow: () => mainWindow, isOffline, onOfflineEnabled,
+  locale: () => app.getLocale()
+})
 const comparisonWindows = registerComparisonWindows({
   ipcMain, BrowserWindow, getMainWindow: () => mainWindow, focusMainWindow,
   background: backgroundTestMode,
@@ -480,8 +485,13 @@ function createWindow() {
   // A reloaded renderer owns a different set of live tab IDs. Retire old
   // request relays before it can answer a message about another session.
   mainWindow.webContents.on('did-start-navigation', ({ isMainFrame: mainFrame, isSameDocument }) => {
-    if (mainFrame && !isSameDocument) comparisonWindows.closeAll()
+    if (mainFrame && !isSameDocument) {
+      localChat.cancelAll()
+      comparisonWindows.closeAll()
+    }
   })
+  mainWindow.webContents.on('render-process-gone', localChat.cancelAll)
+  mainWindow.webContents.on('destroyed', localChat.cancelAll)
   mainWindow.webContents.on('render-process-gone', comparisonWindows.closeAll)
 
   // Warn about unsaved changes before the window closes (macOS traffic light,
@@ -490,6 +500,7 @@ function createWindow() {
   // (proceed) or 'app:cancel-close' (abort).
   allowClose = false
   mainWindow.on('close', (e) => {
+    localChat.cancelAll()
     if (allowClose) return
     e.preventDefault()
     // Closing to the tray keeps the app (and every open tab) alive, so the

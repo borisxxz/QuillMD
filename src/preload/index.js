@@ -94,6 +94,8 @@ const api = {
   getOfflineMode: () => ipcRenderer.invoke('offline:get'),
   setOfflineMode: (enabled) => ipcRenderer.invoke('offline:set', enabled),
   onOfflineChanged: on('offline:changed'),
+  sendLocalChat: (payload) => ipcRenderer.invoke('local-chat:send', payload),
+  cancelLocalChat: (requestId) => ipcRenderer.invoke('local-chat:cancel', requestId),
 
   // Workspace-wide content search (issue #120).
   searchWorkspace: (request) => ipcRenderer.invoke('search:workspace', request),

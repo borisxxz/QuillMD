@@ -2,6 +2,17 @@
 
 本项目基于 杨庭毅 的 HorseMD（MIT 协议）独立维护，保留原作者版权与许可证声明；独立管理版本、更新源与发布权限。可以逐项引入上游功能，经本地回归检查后合入。
 
+## 2026-12-31 桌面本机问答
+
+基于 QuillMD `e9819be`，继续对照 HorseMD [3e797a5 的聊天服务](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/main/ai/ai-service.js)和[聊天说明](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/guide/ai/chat.md)，沿用原 MIT 许可和来源。下面记录的“本地对话整理”是上一阶段的手工整理功能，桌面开发版现已加入可选的本机问答。版本号、Electron 34、更新通道及发布流程保持原状。
+
+- 打开对话整理或加入选区不会发起请求。用户填写端口与模型 ID，逐条预览本轮文字，再在系统对话框确认。本轮默认只发末条用户问题。历史、主动加入的选区和手写摘要需另行勾选，选区与摘要按 `user` 发送。回复只作为纯文本加入当前标签的内存对话。
+- 仅主窗口主框架可申请。主进程按白名单重建快照，确认前后核对窗口、框架和离线状态。原生对话框默认取消，列明完整目标、模型、条数、长度和本机服务可能记录或转发内容的风险。对应 [Electron 34.5.8 对话框](https://github.com/electron/electron/blob/v34.5.8/docs/api/dialog.md)与[发送者校验](https://www.electronjs.org/docs/latest/tutorial/security)。
+- 只接受用户指定的整数端口 1024–65535。传输使用 [Node HTTP](https://nodejs.org/docs/latest-v20.x/api/http.html#httprequestoptions-callback) 单次直连固定的 `127.0.0.1`，避开应用网络会话的代理和 Cookie。只向 `/v1/chat/completions` 提交模型 ID、纯文本消息及 `stream: false`，采用 [Chat Completions 兼容格式](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create)。拒绝重定向，不探测端口、不重试、不读取密钥。请求和响应正文各限 1 MiB，发送后最多等待 120 秒。严格离线既阻止开始也会中止正在等待的确认或答复。
+- 当前无内置推理运行时、远端服务、账号、自动读取正文、附件、工具调用、自动摘要或文档写回。对话不跨标签共享，关闭标签清除。用户可参照[命令面板](./guide/productivity/command-palette.md)进行配置。
+
+`npm run test:local-chat` 仅使用进程内桩及测试进程创建的随机回环端口，覆盖确认、快照、拒绝跳转、超限、取消与严格离线。`npm run test:ai-core` 同时覆盖渲染层的草稿与预览。桌面构建后可运行 `npm run test:local-ai-context-ui` 复核离线界面，不需要真实模型。
+
 ## 2026-12-31 第二次适配
 
 基于 QuillMD `0314c52` 继续核对 HorseMD 的 [3e797a5](https://github.com/BND-1/horseMD/commit/3e797a544bc32d32083139957f35464deb1e3fee)。保留原有 MIT 许可与来源。在本地沿用 Electron 34、既有版本号、更新通道和发布流程。

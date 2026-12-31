@@ -1,5 +1,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Icon } from './icons.jsx'
+import LocalModelChat from './LocalModelChat.jsx'
+import { localChatSupported } from '../lib/local-model-chat.js'
 import { copyToClipboard } from '../ui.js'
 import {
   appendMessage, BUDGETS, CONTEXT_LIMIT, MESSAGE_COUNT, MESSAGE_LIMIT, newLocalContext,
@@ -9,7 +11,7 @@ import '../styles/local-ai-context.css'
 
 const inputOptions = { spellCheck: false, autoComplete: 'off', autoCorrect: 'off', autoCapitalize: 'off' }
 
-export default function LocalAiContext({ zh, initial, selection, onSave, onClose }) {
+export default function LocalAiContext({ zh, initial, selection, onSave, onClose, offline, localChatApi }) {
   const t = (cn, en) => zh ? cn : en
   const dialog = useRef(null)
   const list = useRef(null)
@@ -18,6 +20,9 @@ export default function LocalAiContext({ zh, initial, selection, onSave, onClose
   const [pending, setPending] = useState(selection?.text)
   const [notice, setNotice] = useState(selection?.error)
   const [confirm, setConfirm] = useState(null)
+  const [modelOpen, setModelOpen] = useState(false)
+  const [locked, setLocked] = useState(false)
+  const supported = localChatSupported(localChatApi)
   const { messages, summary, draft, role, budget, notes = '', cutoff = 1, editing = false } = chat
   const preview = useMemo(() => previewContext({ messages, summary, budget }), [messages, summary, budget])
   const over = preview.remaining < 0
@@ -70,6 +75,8 @@ export default function LocalAiContext({ zh, initial, selection, onSave, onClose
     change({ summary: next.summary, editing: false, notes: '' })
   }
   const reset = () => {
+    setModelOpen(false)
+    setLocked(false)
     setPending(null)
     change({ ...newLocalContext(), editing: false, notes: '', cutoff: 1 })
   }
@@ -103,10 +110,10 @@ export default function LocalAiContext({ zh, initial, selection, onSave, onClose
           <h2 id="lai-title">{t('AI 对话整理（仅本地）', 'AI chat organizer (local only)')}</h2>
           <button data-ai="close" aria-label={t('关闭', 'Close')} onClick={onClose}><Icon name="close" size={16} /></button>
         </div>
-        <p id="lai-privacy">{t('手动整理对话，不调用模型。草稿仅在当前标签内保留，关闭文档标签即清除。', 'Organize messages manually. No model calls. Drafts are cleared when this document tab closes.')}</p>
+        <p id="lai-privacy">{t('手动整理不发送内容。关闭文档标签后清除对话和草稿。', 'Manual organization sends nothing. Closing this document tab clears the conversation and drafts.')}</p>
       </header>
       <div className="lai-body">
-        <section>
+        <fieldset disabled={locked} className="lai-editor" aria-label={t('对话编辑', 'Edit conversation')}>
           <div className="lai-row">
             <h3>{t('对话记录', 'Conversation')} · {messages.length}</h3>
             {!summary && !editing && messages.length > 1 &&
@@ -119,7 +126,7 @@ export default function LocalAiContext({ zh, initial, selection, onSave, onClose
             {messages.map((msg, i) => (
               <article className="local-ai-message" key={i}>
                 <div className="lai-row">
-                  <strong>{i + 1} · {labels[msg.role]}</strong>
+                  <strong>{i + 1} · {msg.localModel ? t('本机模型回复', 'Local model reply') : labels[msg.role]}</strong>
                   {i < (summary?.count || 0) && <span>{t('已摘要', 'Summarized')}</span>}
                   {!editing && !summary && confirmButton(i, () => change({
                     messages: removeMessage(chat, i).messages, cutoff: 1
@@ -167,8 +174,12 @@ export default function LocalAiContext({ zh, initial, selection, onSave, onClose
               </div>
             </>
           )}
-        </section>
-        <section>
+        </fieldset>
+        {modelOpen && supported ? (
+          <LocalModelChat t={t} api={localChatApi} chat={chat} offline={offline !== false}
+            onLock={setLocked} onBack={() => setModelOpen(false)}
+            onAnswer={messages => change({ messages })} />
+        ) : <section>
           <div className="lai-row">
             <h3>{t('复制预览', 'Copy preview')}</h3>
             <label>{t('预算 ', 'Budget ')}
@@ -187,7 +198,11 @@ export default function LocalAiContext({ zh, initial, selection, onSave, onClose
           <button data-ai="copy" className="lai-primary" onClick={copy} disabled={over || !preview.text}>
             <Icon name="copy" size={15} />{t('复制预览到剪贴板', 'Copy preview to clipboard')}
           </button>
-        </section>
+          {supported && <button data-ai="model-open" onClick={() => {
+            setConfirm(null)
+            setModelOpen(true)
+          }}>{t('本机问答', 'Local model')}</button>}
+        </section>}
       </div>
       <footer className="lai-row">
         <span role="status" className={notice === 'copied' ? '' : 'lai-danger'}>{notices[notice]}</span>
