@@ -6,6 +6,7 @@ import { renderMermaidForExport } from './editor-mermaid.js'
 import { svgCodeImage } from './editor-html.js'
 import { isSvgCodeLanguage } from './editor-svg-codeblock.js'
 import { materializeCopiedSoftBreaks } from './editor-copy.js'
+import { isMarkmapLanguage, renderMarkmapForExport } from '../lib/markmap.js'
 
 const EXPORT_PREVIEW_DEADLINE_MS = 12000
 const EXPORT_CODE = Symbol('complete export code block')
@@ -122,8 +123,8 @@ const materializeMermaidPreview = (block, svgMarkup) => {
 // ```svg (#166): exported as its picture, whichever of 图 / 代码 the block
 // shows — the same image as an inline <svg> (#162): vector in the PDF,
 // embedded in HTML, at its own size (scaled down to the page).
-const materializeSvgCodePreview = (block) => {
-  const image = svgCodeImage(codeBlockText(block))
+const materializeSvgCodePreview = (block, svg = codeBlockText(block)) => {
+  const image = svgCodeImage(svg)
   if (!image) return false
   const doc = block.ownerDocument
   const wrapper = doc.createElement('figure')
@@ -141,6 +142,22 @@ const materializeSvgCodePreview = (block) => {
 }
 
 const CODE_PREVIEW_EXPORTERS = [
+  {
+    matches: isMarkmapLanguage,
+    materialize: async block => {
+      const source = codeBlockText(block)
+      const svg = await renderMarkmapForExport(source)
+      if (svg && materializeSvgCodePreview(block, svg)) return true
+      // The live preview can be folded or virtualized. On failure preserve
+      // the complete frozen model as inert code, even outside the viewport.
+      const pre = block.ownerDocument.createElement('pre')
+      const code = block.ownerDocument.createElement('code')
+      code.textContent = source
+      pre.appendChild(code)
+      block.replaceWith(pre)
+      return false
+    }
+  },
   {
     matches: isSvgCodeLanguage,
     materialize: (block) => materializeSvgCodePreview(block)

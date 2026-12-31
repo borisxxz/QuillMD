@@ -1,4 +1,6 @@
 import { useWikiNavigation } from './hooks/useWikiNavigation.js'
+import { useLocalAiContext } from './hooks/useLocalAiContext.jsx'
+import WikiChoice from './components/WikiChoice.jsx'
 import { useWheelFontSize } from './hooks/useWheelFontSize.js'
 import { setCodeBlockWrap } from './lib/code-wrap.js'
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -980,8 +982,8 @@ export default function App() {
   })
   richLoadingRef.current = !!activeId && richLoadingIds.has(activeId)
 
-  const openWikiLink = useWikiNavigation({
-    activeId, home, editorHosts, sourceTextareas, tabsRef, files, openPaths, fireToast, t
+  const { openWikiLink, openWikiFile, wikiChoice } = useWikiNavigation({
+    activeId, home, editorHosts, sourceTextareas, tabsRef, files, roots: folderRoots, openPaths, fireToast, t
   })
 
   // Issue #82: move a sibling heading together with all of its descendants.
@@ -1052,6 +1054,9 @@ export default function App() {
     if (f && (f === activeId || f === splitId)) return f
     return activeId
   }
+  const localAi = useLocalAiContext({
+    pickEditableId, tabsRef, tabs, sourceTextareas, editorApis, home, lang, outlineId, outlineSourceMode
+  })
 
   // Rename command (F2, #156): the focused file-tree row (file or folder),
   // else the current document — inline in the tree when its row is showing,
@@ -1497,7 +1502,7 @@ export default function App() {
                       if (split && splitTab.path === path) setFocusedPane('right')
                       else {
                         setFocusedPane('left')
-                        openPaths([path])
+                        openWikiFile(path)
                       }
                     }}
                   />
@@ -1875,10 +1880,11 @@ export default function App() {
       <CommandPalette
         open={paletteOpen}
         onClose={() => setPaletteOpen(false)}
-        commands={commands}
+        commands={[...commands, ...localAi.commands]}
         files={files}
         onOpenFile={(p) => { openPaths([p]); if (isMobile) setSidebarOpen(false) }}
       />
+      {localAi.panel}
 
       {toast?.action ? (
         // An error toast with an action (查看详情): a light card like the
@@ -1909,6 +1915,7 @@ export default function App() {
       )}
 
       <SyncReportDialog t={t} />
+      {wikiChoice && <WikiChoice {...wikiChoice} />}
 
       {historySupported() && (
         <>

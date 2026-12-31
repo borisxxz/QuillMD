@@ -11,7 +11,7 @@
 //    in the matching block via restoreMarkdownOffset, then pick the nearest
 //    highlighted range at/before the caret.
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { findRangesInEl } from '../find.js'
+import { findRichRanges, richMatchStart } from '../lib/rich-code-find.js'
 
 const SEARCH_DEBOUNCE_MS = 250
 
@@ -27,12 +27,12 @@ function nearestRichMatchIndex({ api, editorHostRef, term }) {
     const root = editorHostRef.current?.querySelector('.ProseMirror')
     const view = api.getView?.()
     if (!root || !view) return 0
-    const ranges = findRangesInEl(root, term)
+    const { ranges } = findRichRanges(root, view, term)
     if (!ranges.length) return 0
     const caret = view.state.selection.from
     let index = 0
     for (let i = 0; i < ranges.length; i += 1) {
-      const start = view.posAtDOM(ranges[i].startContainer, ranges[i].startOffset)
+      const start = richMatchStart(view, ranges[i])
       if (start <= caret) index = i
       else break
     }

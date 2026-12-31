@@ -68,6 +68,8 @@ QuillMD 不会在安装包中捆绑 Pandoc。你可以自行安装官方 Pandoc�
 
 ## 使用边界
 
+开发版也会将 [Markmap 思维导图](/editing/code-blocks) 的所有分支展开后转成图片，用于 Word、OpenDocument、EPUB、RTF 和 LaTeX。无法绘制的图保留代码。MediaWiki 和纯文本导出保留原始 Markdown。
+
 导出 Word、OpenDocument、EPUB、RTF 和 LaTeX 时，Mermaid 图表、```` ```svg ```` 代码块、单独成段的 `<svg>` 和本地 `.svg` 图片会先由 QuillMD 画成清晰的 PNG（2 倍分辨率，显示尺寸与原图一致），再交给 Pandoc，所以这些格式里看到的是图，不是源码，也不需要另外安装 `rsvg-convert`。Word、OpenDocument、EPUB、RTF 的图片直接嵌入文件；LaTeX 的图片保存在 `.tex` 旁边的 `<文件名>-figures` 文件夹里。如果已有同名文件夹，QuillMD 会为本次导出创建带后缀的新文件夹，保留原有内容。移动或分享 `.tex` 时，请一并带上对应的图片文件夹，保持相对路径不变。语法有误、画不出来的图表保留源码。MediaWiki 和纯文本是文字格式，保持原文。源文档本身不会被修改。
 
 Pandoc 的输出规则和 QuillMD 富文本预览并不完全相同：自定义 CSS、部分 HTML 和特定 Markdown 扩展不一定能进入目标格式；RTF 不支持公式（按原文写入）；LaTeX 文件需要用 XeLaTeX 并设置中文字体才能编译中文。需要与 QuillMD 预览完全一致的版面时，优先使用 HTML 或 PDF 导出。QuillMD 会保留 Pandoc 的完整提示信息，不会把有警告的转换伪装成完全一致的导出。

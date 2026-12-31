@@ -1,14 +1,14 @@
 import fs from 'node:fs/promises'
 import { constants as fsConstants, existsSync } from 'node:fs'
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path'
-import { isRestrictedWatchRoot } from './workspace-watch-policy.js'
+import { basename, dirname, extname, join } from 'node:path'
+import { IGNORED_DIRS, registerWikiIpc } from './wiki-workspace.js'
 import { conflictCopyName, conflictSuffixFor } from './sync/conflict-name.js'
 import { writeFileAtomic } from './atomic-write.js'
 import { historyStore, recordBeforeSave, recordBeforeTrash, recordManualSave } from './history/history-service.js'
 
 export { writeFileAtomic }
 
-const IGNORED_DIRS = new Set(['.git', 'node_modules', '.DS_Store', '.obsidian', '.horsemd', 'out', 'dist'])
+export { readWikiSource } from './wiki-workspace.js'
 
 export async function readDirectoryTree(dir, { showHidden = false, markdownPattern } = {}) {
   let entries
@@ -105,38 +105,9 @@ export async function classifyFileSystemPaths(paths, { stat = fs.stat } = {}) {
   return classified
 }
 
-// Only read a regular Markdown file below the selected root. Reject directory
-// aliases as well as file links and bound reads even if a file grows after stat.
-export async function readWikiSource(root, path, showHidden = false) {
-  if (isRestrictedWatchRoot(root) || !isAbsolute(path) || !/\.(md|markdown|mdx)$/i.test(path)) return null
-  const rel = relative(root, path)
-  const parts = rel.split(sep)
-  if (!rel || isAbsolute(rel) || parts.length > 13 || parts.some((p) =>
-    p === '..' || IGNORED_DIRS.has(p) || (!showHidden && p.startsWith('.')))) return null
-  const file = join(root, rel)
-  if (!(await fs.lstat(file)).isFile()) return null
-  if (relative(await fs.realpath(root), await fs.realpath(file)) !== rel) return null
-  const handle = await fs.open(file, fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW || 0))
-  try {
-    const stat = await handle.stat()
-    if (!stat.isFile() || stat.size > 512 * 1024) return null
-    const buffer = Buffer.alloc(stat.size + 1)
-    let offset = 0
-    while (offset < buffer.length) {
-      const { bytesRead } = await handle.read(buffer, offset, buffer.length - offset, offset)
-      if (!bytesRead) break
-      offset += bytesRead
-    }
-    return offset === stat.size ? buffer.toString('utf8', 0, offset) : null
-  } finally {
-    await handle.close()
-  }
-}
-
-export function registerFileSystemIpc(ipcMain, { shell, markdownPattern }) {
+export function registerFileSystemIpc(ipcMain, { shell, markdownPattern, isWorkspaceRoot, isMainFrame }) {
   let showHidden = false
-
-  ipcMain.handle('fs:readWikiSource', (_event, root, path) => readWikiSource(root, path, showHidden))
+  registerWikiIpc(ipcMain, { isWorkspaceRoot, isMainFrame, getShowHidden: () => showHidden })
 
   ipcMain.handle('fs:readFile', async (_event, path) => {
     const content = await fs.readFile(path, 'utf8')

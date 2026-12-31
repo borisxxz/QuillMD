@@ -7,6 +7,7 @@ export { isAbsoluteWatchPath, isRestrictedWatchRoot } from './workspace-watch-po
 
 export function registerWatcherIpc(ipcMain, {
   sendToRenderer,
+  isMainFrame = () => true,
   watcherFactory,
   statFile = fs.stat,
   markdownExtensions = DEFAULT_WATCH_EXTENSIONS
@@ -20,7 +21,8 @@ export function registerWatcherIpc(ipcMain, {
   // taking a folder out of the workspace never leaves a gap in which a new
   // file goes unnoticed. Owners are names, not counts: a reloaded renderer
   // starting again for the same owner is a no-op, as before.
-  ipcMain.handle('watch:start', async (_event, dir, owner = 'workspace') => {
+  ipcMain.handle('watch:start', async (event, dir, owner = 'workspace') => {
+    if (!isMainFrame(event)) return false
     const existing = folderWatchers.get(dir)
     if (existing) {
       existing.owners.add(String(owner))
@@ -43,7 +45,8 @@ export function registerWatcherIpc(ipcMain, {
     return true
   })
 
-  ipcMain.handle('watch:stop', async (_event, dir, owner = 'workspace') => {
+  ipcMain.handle('watch:stop', async (event, dir, owner = 'workspace') => {
+    if (!isMainFrame(event)) return false
     const entry = folderWatchers.get(dir)
     if (entry) {
       entry.owners.delete(String(owner))
@@ -95,4 +98,7 @@ export function registerWatcherIpc(ipcMain, {
     }
     return true
   })
+
+  // A cloud-only owner keeps its watcher alive but grants no wiki access.
+  return (root) => folderWatchers.get(root)?.owners.has('workspace') === true
 }

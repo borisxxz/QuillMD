@@ -2,7 +2,18 @@
 
 本项目基于 杨庭毅 的 HorseMD（MIT 协议）独立维护，保留原作者版权与许可证声明；独立管理版本、更新源与发布权限。可以逐项引入上游功能，经本地回归检查后合入。
 
-## 2026-12-31 上游增量
+## 2026-12-31 第二次适配
+
+基于 QuillMD `0314c52` 继续核对 HorseMD 的 [3e797a5](https://github.com/BND-1/horseMD/commit/3e797a544bc32d32083139957f35464deb1e3fee)。保留原有 MIT 许可与来源。在本地沿用 Electron 34、既有版本号、更新通道和发布流程。
+
+- **长代码查找**参考上游的[文档匹配](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/lib/document-find.js)和[代码高亮](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/components/editor-find.js)。围栏代码使用 ProseMirror 文档中的完整文本，CodeMirror 按需绘制高亮。普通段落继续使用原有的跨格式和跨段落查找。两部分共用本地的大小写、整词、正则、Unicode 和替换模板处理。替换按同一文档快照生成事务，避免用过时的位置写入。在 CRLF 文档中，源码和编辑器的代码位置需要逐行对齐。要跨越代码块边界查找，请用源码视图。
+- **Markmap**参考上游的[渲染器](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/lib/markmap.js)和[编辑器预览](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/components/editor-markmap.js)。锁定 `@markmap/parse`、`@markmap/render` 1.1.2，按需加载并在本地绘图。新增包的[许可原文](./src/renderer/public/markmap-licenses.txt)随渲染产物提供。仅接受布局参数和受限颜色，禁用图中外部图片和导航。手动折叠仅影响预览，导出展开全部分支。过大或无效的图保留代码。
+- **双链补查**参考上游的[笔记查找](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/main/note-folder.js)。本地保留用户选择的工作区边界，不向父目录寻找笔记库。点击链接时才按名称补查，最多 16 个工作区、12 层子目录、512 个目录、20,000 个目录项、128 个候选，时间预算为 1.5 秒。未完成时显示提示。已打开文档可直接复用。读取新文件要求主窗口身份和有效工作区，拒绝越界、目录别名和超限内容。
+- **本地对话整理**参考上游的 [Token 估算](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/shared/ai/tokens.js)。问题、回答和摘要由用户填写，导入选区需显式操作。草稿按文档标签短暂保存在内存中。没有模型请求、凭据管理、自动摘要或自动写回。仍未接入上游[在线聊天](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/guide/ai/chat.md)和能力探测。
+
+运行 `npm run test:core` 可检查以上四项的本地逻辑。桌面构建后，使用 `test:rich-code-find-ui`、`test:source-find -- --mode-switch`、`test:markmap-ui`、`test:wiki-workspace-ui` 和 `test:local-ai-context-ui` 脚本验证界面。
+
+## 2026-12-31 第一次适配
 
 本轮在 QuillMD `599be36` 上核对 HorseMD [24c33cc 到 3e797a5 的两个提交](https://github.com/BND-1/horseMD/compare/24c33cc18bc333630e1405973429e1463d83f152...3e797a544bc32d32083139957f35464deb1e3fee)。上游有 83 项文件变更。旧文件中，只有 `useGlobalSearch.js` 与本地基线字节相同，而它依赖新的编辑器查找接口。以下按功能适配，沿用 QuillMD 的应用版本、Electron 34、依赖锁、更新来源和发布流程。
 
@@ -14,7 +25,9 @@
 - [段内连续换行](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/components/editor-empty-line-breaks.js)按本次编辑触及的范围处理。空行上的反斜线需与本地序列化风格和原文保护兼容。打开文件、切换模式和程序恢复文档不能批量重写旧内容。表格与标题继续使用本地的专用输入规则。
 - 本地回归入口为 `npm run test:nsis-install-path` 和 `npm run test:empty-line-breaks`。桌面构建后运行 `npm run test:empty-line-breaks-ui`、`npm run test:export-switch-ui` 和 `npm run test:image-preview-ui`。CDP 发送的点击会绕过系统的拖窗判断，导出测试同时检查控件位置上的拖动区域。
 
-### 仍需独立适配
+### 第一次适配后的差距
+
+以下是 `0314c52` 时的记录。当前开发进度见上文第二次适配。
 
 - [整篇文档查找](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/renderer/src/lib/document-find.js)能定位尚未渲染的代码行。当前富文本查找只覆盖已渲染的代码。在 400 行合成代码块中，第 270 行的唯一关键词在富文本中显示 `0/0`，切到源码后显示 `1/1`。可保留查找栏，按 `Ctrl/Cmd+/` 切换源码，替换前重新确认范围。未来接入需要把模型位置与本地匹配的起止位置互相映射，同时覆盖选区、跨段、全字、大小写、Unicode 大小写展开、正则捕获组、过期结果和长代码滚动定位。直接套用固定长度匹配会使替换位置偏移。
 - [笔记库查找](https://github.com/BND-1/horseMD/blob/3e797a544bc32d32083139957f35464deb1e3fee/src/main/note-folder.js)会识别祖先目录中的笔记库标记，必要时遍历上级目录。本地只在已打开标签和用户加入的工作区内解析双链。扩展范围前需明确用户授权、网络卷和遍历上限。

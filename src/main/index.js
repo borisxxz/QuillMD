@@ -611,7 +611,8 @@ registerDocumentIpc(ipcMain, {
   isTrustedSender: (event) => !!mainWindow && event.sender.id === mainWindow.webContents.id
 })
 
-registerFileSystemIpc(ipcMain, { shell, markdownPattern: MD_RE })
+const isWorkspaceRoot = registerWatcherIpc(ipcMain, { sendToRenderer, markdownExtensions: MD_EXTS, isMainFrame })
+registerFileSystemIpc(ipcMain, { shell, markdownPattern: MD_RE, isWorkspaceRoot, isMainFrame })
 
 // Local version history (docs/cloud-sync-review.md P1): userData/history.
 initHistory(() => join(app.getPath('userData'), 'history'))
@@ -647,8 +648,6 @@ registerSyncServiceIpc(ipcMain, {
   isTrustedSender: (event) => !!mainWindow && event.sender.id === mainWindow.webContents.id,
   sendToRenderer
 })
-
-registerWatcherIpc(ipcMain, { sendToRenderer, markdownExtensions: MD_EXTS })
 
 ipcMain.handle('shell:openExternal', async (event, url) => {
   if (!isPreferenceSender(event)) {

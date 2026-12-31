@@ -163,6 +163,7 @@ const LANGUAGES = [
   ['dart', ['dart']],
   ['markdown', ['markdown', 'md']],
   ['mermaid', ['mermaid', 'mmd']],
+  ['markmap', ['markmap', 'mindmap', '脑图', '思维导图', 'naotu', 'siweidaotu', 'swdt']],
   ['diff', ['diff', 'patch']],
   ['dockerfile', ['dockerfile']],
   ['graphql', ['graphql']]

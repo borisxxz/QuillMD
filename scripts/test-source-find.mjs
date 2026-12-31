@@ -1,16 +1,19 @@
-// CDP regression for source-mode find. Launch HorseMD with a real document and
-// --remote-debugging-port first; this verifies selection, scrolling and overlay.
-import { connectCdp, sleep } from './lib/cdp.mjs'
+// Source-mode selection, scrolling and overlay in a private offline window.
+import assert from 'node:assert/strict'
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { sleep } from './lib/cdp.mjs'
+import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 
 const commonQuery = process.env.FIND_QUERY || '企业'
 const testModeSwitch = process.argv.includes('--mode-switch')
 
-async function main() {
-  const { ws, send, evaluate } = await connectCdp()
+async function check({ send, evaluate }) {
   await sleep(800)
+  assert.equal(await evaluate('window.api.getOfflineMode()'), true)
   const commandModifier = await evaluate(`navigator.platform?.toLowerCase().includes('mac') ? 4 : 2`)
   await evaluate(`(() => {
-    document.querySelector('.tab[title="欢迎使用 HorseMD.md"] .tab-close')?.click()
     if (!document.querySelector('textarea.source-editor')) {
       [...document.querySelectorAll('.status-btn')].find((button) => /源码|Source|Ctrl\\+\\/|⌘\\//.test(button.title || button.textContent || ''))?.click()
     }
@@ -88,7 +91,7 @@ async function main() {
   if (total < 2) throw new Error(`Query ${JSON.stringify(commonQuery)} needs at least two matches`)
   const steps = []
   for (let i = 0; i < Math.min(10, total - 1); i++) {
-    await evaluate(`document.querySelectorAll('.findbar-row')[0].querySelectorAll('button')[1].click()`)
+    await evaluate(`document.querySelector('.findbar-count + button + button').click()`)
     await sleep(150)
     steps.push(await snapshot())
   }
@@ -127,11 +130,33 @@ async function main() {
   }
   const passed = uniquePass && stepsPass && (!modeSwitch || modeSwitch.passed)
   console.log(JSON.stringify({ passed, unique: { ...unique, state: uniqueState }, commonQuery, total, steps, modeSwitch }, null, 2))
-  ws.close()
-  process.exit(passed ? 0 : 2)
+  assert.equal(steps.length, 10, 'expected ten next-match checks')
+  assert.ok(passed, 'source find navigation or mode switch failed')
+}
+
+async function main() {
+  const profileDir = await mkdtemp(join(tmpdir(), 'quillmd-source-find-'))
+  const file = join(profileDir, 'long-source.md')
+  const original = Array.from({ length: 360 }, (_, i) => {
+    if (i === 319) return '长文末尾独立目标'
+    return (i % 20 ? '段落' : commonQuery) + ' ' + (i + 1)
+  }).join('\n\n') + '\n'
+  await writeFile(file, original)
+  await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
+  const app = await launchBuiltElectron({
+    profileDir, cleanProfile: false, inputTrace: true, background: true,
+    port: Number(process.env.CDP_PORT || 33000 + process.pid % 500),
+    appArgs: [file, '--disable-background-networking', '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE localhost']
+  })
+  try {
+    await check(app)
+    assert.equal(await readFile(file, 'utf8'), original, 'navigation modified the original document')
+  } finally {
+    await stopBuiltElectron(app, { removeProfile: true })
+  }
 }
 
 main().catch((error) => {
   console.error(`SOURCE_FIND_FAIL: ${error.message}`)
-  process.exit(1)
+  process.exitCode = 1
 })

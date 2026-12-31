@@ -100,6 +100,31 @@ const collectInlineItems = (markdown, node, items = []) => {
   return items
 }
 
+// remarkNormalizeCodeLineEndings and CodeMirror use LF inside a code value.
+// Keep one item per UTF-16 unit, but let an LF cover both authored CRLF units.
+// Match each row at its physical line end to skip fences and container prefixes
+// without accidentally finding the first token in the language/info string.
+const codeValueItems = (raw, start, value) => {
+  if (!value || value.includes('\r')) return null
+  const newline = /\r\n?|\n/g
+  if (/^(?:`{3}|~{3})/.test(raw) && !newline.exec(raw)) return null
+  const items = []
+  const lines = value.split('\n')
+  for (let i = 0; i < lines.length; i++) {
+    const lineStart = newline.lastIndex
+    const ending = newline.exec(raw)
+    const end = ending?.index ?? raw.length
+    const from = end - lines[i].length
+    if (from < lineStart || raw.slice(from, end) !== lines[i]) return null
+    for (let j = from; j < end; j++) items.push({ rawStart: start + j, rawEnd: start + j + 1 })
+    if (i + 1 < lines.length) {
+      if (!ending) return null
+      items.push({ rawStart: start + end, rawEnd: start + newline.lastIndex })
+    }
+  }
+  return items
+}
+
 const mdBlock = (markdown, node, kind = node.type) => {
   const start = nodeStart(markdown, node)
   const end = nodeEnd(markdown, node)
@@ -110,7 +135,8 @@ const mdBlock = (markdown, node, kind = node.type) => {
     end,
     text: textOf(node),
     matchText: comparableTextOf(node),
-    items: collectInlineItems(markdown, node)
+    items: (kind === 'code' && codeValueItems(markdown.slice(start, end), start, node.value)) ||
+      collectInlineItems(markdown, node)
   }
 }
 

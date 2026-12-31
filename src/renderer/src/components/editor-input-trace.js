@@ -98,11 +98,16 @@ export function mountEditorInputTrace({ host, view, cleanups }) {
     y: event.clientY,
     target: targetSnapshot(event.target)
   })
-  const onClick = (event) => log('click', {
-    x: event.clientX,
-    y: event.clientY,
-    target: targetSnapshot(event.target)
-  })
+  const onClick = (event) => {
+    // This listener is document-wide. Never snapshot the private conversation,
+    // even when the user explicitly enables editor input diagnostics.
+    if (event.target?.closest?.('.local-ai')) return
+    log('click', {
+      x: event.clientX,
+      y: event.clientY,
+      target: targetSnapshot(event.target)
+    })
+  }
   const onSelectionChange = () => {
     const selection = document.getSelection()
     if (!selection || !host.contains(selection.anchorNode)) return

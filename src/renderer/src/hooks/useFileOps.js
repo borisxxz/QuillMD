@@ -87,7 +87,7 @@ export function useFileOps({
   const { bumpRefresh } = workspace
 
   // --------------------------- open files --------------------------
-  const openPaths = useCallback(async (paths, silent = false) => {
+  const openPaths = useCallback(async (paths, silent = false, read = window.api.readFile) => {
     if (!paths || !paths.length) return
     let lastId = null
     const seen = new Set()
@@ -112,7 +112,11 @@ export function useFileOps({
         continue
       }
       try {
-        const { content, mtimeMs } = await window.api.readFile(path)
+        // Wiki navigation supplies a workspace-checked reader. A revoked or
+        // superseded lookup must not fall back to an unrestricted disk read.
+        const doc = await read(path)
+        if (!doc) continue
+        const { content, mtimeMs } = doc
         // Re-check after the await in case a concurrent open added this path.
         const concurrent = tabsRef.current.find((t) => (t.path || '').replace(/\\/g, '/') === norm)
         if (concurrent) {

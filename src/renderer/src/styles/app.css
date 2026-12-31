@@ -7982,6 +7982,34 @@ body.dark .milkdown .ProseMirror .hm-review-card-text {
 .milkdown .milkdown-code-block .preview img.hm-svg-code-image.hm-svg-code-fluid {
   width: 100%;
 }
+.milkdown .milkdown-code-block .hm-markmap-host {
+  min-width: 0;
+  max-width: 100%;
+  overflow: auto;
+  padding: 4px;
+}
+.milkdown .milkdown-code-block svg.hm-markmap {
+  display: block;
+  max-width: 100%;
+  cursor: zoom-in;
+  --mm-text: var(--crepe-color-on-surface) !important;
+  --mm-link: var(--crepe-color-on-surface) !important;
+  --mm-bg: var(--crepe-color-surface) !important;
+  --mm-card-bg: var(--crepe-color-surface) !important;
+  --mm-code-bg: var(--crepe-color-secondary) !important;
+  --mm-code-text: var(--crepe-color-on-surface) !important;
+  --mm-mark-bg: color-mix(in srgb, var(--crepe-color-surface), #e8b500 28%) !important;
+  --mm-checkbox: var(--crepe-color-on-surface) !important;
+  --mm-edge: var(--muted) !important;
+  --mm-toggle-bg: var(--crepe-color-surface) !important;
+}
+.milkdown .milkdown-code-block .hm-markmap-branch {
+  cursor: pointer;
+}
+.milkdown .milkdown-code-block :is(svg.hm-markmap, .hm-markmap-branch):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .milkdown .milkdown-code-block .preview .hm-svg-code-error {
   padding: 8px 4px;
   color: var(--crepe-color-error, #c0392b);

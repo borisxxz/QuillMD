@@ -62,6 +62,8 @@ const api = {
 
   // fs
   readWikiSource: (root, path) => ipcRenderer.invoke('fs:readWikiSource', root, path),
+  findWikiFiles: (roots, name) => ipcRenderer.invoke('fs:findWikiFiles', roots, name),
+  readWikiDocument: (root, path) => ipcRenderer.invoke('fs:readWikiDocument', root, path),
   readFile: (path) => ipcRenderer.invoke('fs:readFile', path),
   writeFile: (path, content, options) => ipcRenderer.invoke('fs:writeFile', path, content, options),
   conflictCopyPath: (path) => ipcRenderer.invoke('fs:conflictCopyPath', path),

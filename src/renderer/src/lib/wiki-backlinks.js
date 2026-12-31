@@ -4,7 +4,7 @@ import remarkGfm from 'remark-gfm'
 import remarkFrontmatter from 'remark-frontmatter'
 import remarkMath from 'remark-math'
 import { isMarkdownName, normalizePathKey } from '../paths.js'
-import { scanWikiLinks, splitWikiTarget, workspaceWikiResolver } from './wiki-links.js'
+import { scanWikiLinks, splitWikiTarget, wikiRootOf, workspaceWikiResolver } from './wiki-links.js'
 
 const parser = unified().use(remarkParse).use(remarkGfm).use(remarkFrontmatter).use(remarkMath)
 
@@ -44,11 +44,11 @@ export async function findBacklinks({ target, tabs, files, roots, live, read, ca
   for (const file of files) {
     const key = normalizePathKey(file.path)
     if (!isMarkdownName(key) || notes.has(key)) continue
-    const root = roots.find((dir) => key.startsWith(normalizePathKey(dir) + '/'))
+    const root = wikiRootOf(file.path, roots)
     if (root) notes.set(key, { path: file.path, root })
   }
   notes.delete(current)
-  const resolve = workspaceWikiResolver([{ path: target }, ...notes.values()])
+  const resolve = workspaceWikiResolver([{ path: target }, ...notes.values()], roots)
   const rows = []
   let skipped = 0
   let scanned = 0

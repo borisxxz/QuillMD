@@ -12,6 +12,7 @@ import remarkGfm from 'remark-gfm'
 import remarkMath from 'remark-math'
 import { svgCodeImage } from '../components/editor-html.js'
 import { renderMermaidForExport } from '../components/editor-mermaid.js'
+import { isMarkmapLanguage, renderMarkmapForExport } from './markmap.js'
 
 // Formats whose files embed images (LaTeX: main writes them beside the .tex).
 export const PANDOC_FIGURE_FORMATS = new Set(['docx', 'odt', 'epub', 'rtf', 'latex'])
@@ -84,7 +85,7 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
     const end = endOf(node)
     if (Number.isInteger(start) && Number.isInteger(end)) {
       const lang = String(node.lang || '').toLowerCase()
-      if (node.type === 'code' && (lang === 'mermaid' || lang === 'svg')) {
+      if (node.type === 'code' && (lang === 'mermaid' || lang === 'svg' || isMarkmapLanguage(lang))) {
         found.push({ kind: lang, start, end, code: node.value || '' })
         return
       }
@@ -109,6 +110,9 @@ export async function collectPandocFigures(markdown, { format, sourcePath = null
     try {
       if (item.kind === 'mermaid') {
         const svg = await renderMermaidForExport(item.code, { theme: 'default' })
+        image = svg ? svgCodeImage(svg) : null
+      } else if (item.kind === 'markmap') {
+        const svg = await renderMarkmapForExport(item.code)
         image = svg ? svgCodeImage(svg) : null
       } else if (item.kind === 'svg') {
         image = svgCodeImage(item.code)

@@ -16,6 +16,8 @@
 // mode lives on the node view's DOM (lost on reopen, like a code fold).
 import { EditorView as CodeMirrorView } from '@codemirror/view'
 import { svgCodeImage } from './editor-html.js'
+import { isMarkmapLanguage } from '../lib/markmap.js'
+import { refreshMarkmap } from './editor-markmap.js'
 
 const SVG_LANGUAGES = new Set(['svg', 'image/svg+xml'])
 export const isSvgCodeLanguage = (language) => SVG_LANGUAGES.has(String(language || '').trim().toLowerCase())
@@ -82,10 +84,11 @@ export function mountSvgCodeBlockToggle({ view, cleanups, getT }) {
   const previewOnly = (block) => Boolean(block.querySelector('.codemirror-host.hidden'))
 
   const refresh = (block) => {
-    const isSvg = isSvgCodeLanguage(blockLanguage(block))
+    const language = blockLanguage(block)
+    const isMap = isMarkmapLanguage(language)
     const group = block.querySelector('.tools .tools-button-group')
     let control = group?.querySelector(`:scope > .${SWITCH}`) || null
-    if (!isSvg) {
+    if (!isMap && !isSvgCodeLanguage(language)) {
       // Writes only when something changes: the observer sees them.
       if (control) control.remove()
       if (block.classList.contains(BLOCK)) block.classList.remove(BLOCK, CODE_MODE)
@@ -113,6 +116,7 @@ export function mountSvgCodeBlockToggle({ view, cleanups, getT }) {
     lastText.set(block, text)
     // Focus may already have left: Chromium blurs the code once Crepe hides it.
     const typing = Date.now() - (typedAt.get(block) || 0) < 2000
+    if (isMap) refreshMarkmap(block, text, typing, t)
     if (hasPreview && typed && typing && previewOnly(block)) {
       setMode(block, 'code')
       return
@@ -121,7 +125,7 @@ export function mountSvgCodeBlockToggle({ view, cleanups, getT }) {
     const mode = !hasPreview || !previewOnly(block) ? 'code' : 'image'
     const codeMode = hasPreview && mode === 'code'
     if (block.classList.contains(CODE_MODE) !== codeMode) block.classList.toggle(CODE_MODE, codeMode)
-    const label = t('svgCode.switch', 'SVG view')
+    const label = isMap ? t('markmap.switch', 'Mind map view') : t('svgCode.switch', 'SVG view')
     if (control.getAttribute('aria-label') !== label) control.setAttribute('aria-label', label)
     for (const button of control.querySelectorAll('button')) {
       const text = button.dataset.mode === 'image' ? t('svgCode.image', 'Image') : t('svgCode.code', 'Code')

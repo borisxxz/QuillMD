@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { launchBuiltElectron, stopBuiltElectron } from './lib/electron-test-app.mjs'
 import { sleep } from './lib/cdp.mjs'
 
 const root = await mkdtemp(join(tmpdir(), 'quill-workspace-'))
+const profileDir = join(root, 'profile')
 const file = join(root, 'A long research document with spaces and a date.md')
 const text = '# QuillMD test document\n\n[[Notes#结果|Go]] and `[[ignored]]` and ![[embed]]\n'
 const spacer = 'Text before the next heading.\n\n'.repeat(65)
@@ -20,9 +21,11 @@ const waitFor = async (expr) => {
 }
 const notes = join(root, 'Notes.md')
 try {
+  await mkdir(profileDir)
+  await writeFile(join(profileDir, 'offline-mode.json'), JSON.stringify({ offlineMode: true }))
   await writeFile(file, text)
   await writeFile(notes, destination)
-  app = await launchBuiltElectron({ profileDir: join(root, 'profile'), port: 28500 + process.pid % 100, appArgs: [notes, file] })
+  app = await launchBuiltElectron({ profileDir, cleanProfile: false, port: 28500 + process.pid % 100, appArgs: [notes, file] })
   await waitFor(`[...document.querySelectorAll('.hm-wiki-text')].some(n => n.offsetParent)`)
   const links = await app.evaluate(`[...document.querySelectorAll('.hm-wiki-text')].filter(n => n.offsetParent).map(n => n.textContent)`)
   assert.deepEqual(links, ['[[Notes#结果|Go]]'])

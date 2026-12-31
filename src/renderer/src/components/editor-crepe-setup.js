@@ -19,6 +19,7 @@ import { remarkGFMPlugin } from '@milkdown/kit/preset/gfm'
 import { LanguageDescription, LanguageSupport, StreamLanguage } from '@codemirror/language'
 import remarkFrontmatter from 'remark-frontmatter'
 import { codeWrapExtension } from '../lib/code-wrap.js'
+import { codeFindExtension } from '../lib/code-find-view.js'
 import { tabAtCursorKeymap } from './editor-codeblock-tab.js'
 import { renderHtmlNodeView, remarkMergeInlineHtml } from './editor-html.js'
 import { createAngleAutolinkInputPlugin, remarkUnwrapNonAsciiAutolinks } from './editor-autolink.js'
@@ -27,6 +28,8 @@ import { remarkPreserveLiteralTripleBacktickTextBlocks } from './editor-literal-
 import { createMermaidPreviewRenderer, createMermaidSplitPlugin } from './editor-mermaid.js'
 import { remarkMathBlockWithPosition } from '../lib/remark-math-block-position.js'
 import { isSvgCodeLanguage, requestSvgCodeBlockScan, svgCodePreviewHtml } from './editor-svg-codeblock.js'
+import { isMarkmapLanguage } from '../lib/markmap.js'
+import { markmapPreview } from './editor-markmap.js'
 import {
   tableBreakKeymap,
   tableCellBreakHandler,
@@ -71,13 +74,9 @@ import {
   remarkReconstructSubstitution
 } from './editor-criticmarkup-plugins.js'
 
-// A "Mermaid" entry for the code-block language picker. Mermaid has no real
-// CodeMirror language; the picker only needs a language descriptor so users can
-// choose "mermaid" directly.
-const mermaidLanguage = LanguageDescription.of({
-  name: 'Mermaid',
-  alias: ['mermaid', 'mmd'],
-  extensions: ['mmd', 'mermaid'],
+// These diagrams only need a plain-text descriptor in the language picker.
+const diagramLanguage = (name, alias) => LanguageDescription.of({
+  name, alias, extensions: alias,
   async load() {
     // StreamLanguage.define takes the stream-parser SPEC OBJECT ({token, ...}),
     // and a no-op token MUST consume the stream (readToken throws "failed to
@@ -93,6 +92,9 @@ const mermaidLanguage = LanguageDescription.of({
     }))
   }
 })
+
+const mermaidLanguage = diagramLanguage('Mermaid', ['mermaid', 'mmd'])
+const markmapLanguage = diagramLanguage('Markmap', ['markmap'])
 
 export function applyImageText(ctx, tt) {
   try {
@@ -172,7 +174,7 @@ export function createConfiguredCrepe({
         noResultText: t('code.noLanguage'),
         previewToggleText: (previewOnly) =>
           previewOnly ? t('mermaid.editCode') : t('mermaid.hideCode'),
-        extensions: [tabAtCursorKeymap, codeWrapExtension]
+        extensions: [tabAtCursorKeymap, codeWrapExtension, codeFindExtension]
       },
       [Feature.Latex]: {
         katexOptions: {
@@ -244,7 +246,7 @@ export function createConfiguredCrepe({
       })
       return {
         ...v,
-        languages: [mermaidLanguage, ...(svgLanguage ? [svgLanguage] : []), ...(v.languages || [])],
+        languages: [mermaidLanguage, markmapLanguage, ...(svgLanguage ? [svgLanguage] : []), ...(v.languages || [])],
         renderPreview: (language, text, setPreview) => {
           // The language or text of a block changed: its 图/代码 switch follows.
           requestSvgCodeBlockScan()
@@ -252,6 +254,7 @@ export function createConfiguredCrepe({
             return mermaidRender(language, text, setPreview)
           }
           if (isSvgCodeLanguage(language)) return svgCodePreviewHtml(text, t)
+          if (isMarkmapLanguage(language)) return markmapPreview(text)
           return prevRender ? prevRender(language, text, setPreview) : null
         },
         previewOnlyByDefault: true,

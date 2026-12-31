@@ -84,46 +84,94 @@ const sharedStart = (a, b) => {
   return n
 }
 
-// The Markdown file `path` (without its `#…`) means, for a document at
-// `docPath`: the files of that name (below the folders written before it), and
-// of several the one nearest to the document (the same one on every device). null when there is none.
-export function resolveWikiPath(path, docPath, files) {
-  if (!files?.length) return null
+// Compare actual workspace membership with exact path components. NFC and
+// case folding are for matching link text only, never for granting access.
+const slash = (path) => String(path || '').replace(/\\/g, '/')
+export function wikiRootOf(path, roots) {
+  const key = slash(path)
+  if (!key || /(?:^|\/)\.{1,2}(?:\/|$)|[\0\r\n]/.test(key)) return null
+  let own = null
+  for (const root of roots) {
+    const dir = slash(root).replace(/\/+$/, '')
+    if (dir && key.startsWith(dir + '/') && (!own || dir.length > own.length)) own = root
+  }
+  return own
+}
+
+// A link may narrow a lookup, never specify a filesystem root or URL.
+// Resolve explicit relative paths exactly and stop at the workspace edge.
+export function wikiQuery(path, docPath, roots) {
+  if (typeof path !== 'string' || !path || path.length > 1000 ||
+    /[:\0\r\n]|^[/\\]|[/\\]$/.test(path)) return null
+  const words = slash(path).split('/')
+  const leaf = words.pop()
+  if (!leaf || leaf === '.' || leaf === '..') return null
+  const name = keyOf(leaf.replace(MD_EXT_RE, ''))
+  if (!name) return null
+  const extension = leaf.match(MD_EXT_RE)?.[0].toLowerCase()
+  const own = wikiRootOf(docPath, roots || [])
   const docFolder = docPath ? partsOf(docPath).slice(0, -1) : null
-  let wanted = partsOf(String(path).replace(MD_EXT_RE, ''))
-  let exact = false
-  if (wanted.includes('..')) {
+  const exact = words[0] === '.' || words.includes('..')
+  let wanted = partsOf(words.join('/'))
+  if (exact) {
     if (!docFolder) return null
     const full = [...docFolder]
+    const boundary = own ? partsOf(own).length : roots ? docFolder.length : 0
     for (const part of wanted) {
-      if (part === '..') full.pop()
+      if (part === '..') {
+        if (full.length <= boundary) return null
+        full.pop()
+      }
       else full.push(part)
     }
     wanted = full
-    exact = true
   }
-  const name = wanted.pop()
-  const same = (indexOf(files).get(name) || []).filter(({ folder }) => {
-    if (exact && folder.length !== wanted.length) return false
-    const offset = folder.length - wanted.length
-    return offset >= 0 && wanted.every((part, i) => folder[offset + i] === part)
-  })
-  if (same.length < 2) return same[0]?.path ?? null
-  const away = ({ folder }) => {
-    if (!docFolder) return folder.length
-    const shared = sharedStart(folder, docFolder)
-    return folder.length + docFolder.length - 2 * shared
-  }
-  return [...same].sort((a, b) => away(a) - away(b) || a.folder.length - b.folder.length || (a.path < b.path ? -1 : 1))[0].path
+  return { name, extension, docFolder, own, exact, wanted }
 }
 
-// Resolve only to an entry from the workspace or the open tabs. No URLs,
-// absolute paths, filesystem probing or implicit file creation.
-export function workspaceWikiResolver(files) {
+// Keep all equally near notes. The UI asks instead of silently choosing one
+// and backlinks never claim an ambiguous link belongs to a particular note.
+export function wikiMatches(query, files) {
+  if (!query || !files?.length) return []
+  const { name, extension, docFolder, own, exact, wanted } = query
+  let best = Infinity
+  let inWorkspace = false
+  let paths = new Map()
+  for (const { path, folder } of indexOf(files).get(name) || []) {
+    if (extension && !path.toLowerCase().endsWith(extension)) continue
+    if (exact && folder.length !== wanted.length) continue
+    const offset = folder.length - wanted.length
+    if (offset < 0 || !wanted.every((part, i) => folder[offset + i] === part)) continue
+    const inside = own && wikiRootOf(path, [own])
+    if (own && exact && !inside) continue
+    if (inWorkspace && !inside) continue
+    const distance = docFolder ? folder.length + docFolder.length - 2 * sharedStart(folder, docFolder) : folder.length
+    // Any match within the source workspace wins over a physically closer
+    // match in a separate root. A source outside all roots has no preference.
+    if (inside && !inWorkspace) {
+      inWorkspace = true
+      best = Infinity
+    }
+    if (distance > best) continue
+    if (distance < best) {
+      paths = new Map()
+      best = distance
+    }
+    if (!paths.has(slash(path))) paths.set(slash(path), path)
+  }
+  return [...paths.values()].sort()
+}
+
+// Compatibility helper for callers with a pre-scoped list and no root data.
+export function resolveWikiPath(path, docPath, files) {
+  return wikiMatches(wikiQuery(path, docPath), files)[0] ?? null
+}
+
+export function workspaceWikiResolver(files, roots = []) {
   const notes = files.filter((file) => MD_EXT_RE.test(file?.path || ''))
   return (path, docPath) => {
-    if (!path || /^(?:[a-z][a-z0-9+.\-]*:|[/\\])/i.test(path)) return null
-    return resolveWikiPath(path, docPath, notes)
+    const matches = wikiMatches(wikiQuery(path, docPath, roots), notes)
+    return matches.length === 1 ? matches[0] : null
   }
 }
 

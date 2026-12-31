@@ -16,6 +16,7 @@ import { attachMdPasteHandler } from './editor-md-paste.js'
 import { attachPlainTextDropHandler } from './editor-drop-text.js'
 import { hasStructuredWebHtml } from './editor-web-paste.js'
 import { foldedSelectionRange } from './editor-heading-fold.js'
+import { interactMarkmap } from './editor-markmap.js'
 
 export function mountEditorContentBindings({
   view,
@@ -290,7 +291,9 @@ export function mountEditorContentBindings({
     setTimeout(() => button.classList.remove('hm-copied'), 1100)
   }
 
+  const onMapInput = (event) => interactMarkmap(event, setZoom)
   const onMermaidClick = (event) => {
+    if (onMapInput(event)) return
     const svg = event.target.closest?.('.milkdown-code-block .preview svg')
     if (!svg || !view.dom.contains(svg)) return
     const clone = svg.cloneNode(true)
@@ -309,6 +312,8 @@ export function mountEditorContentBindings({
   view.dom.addEventListener('click', onLinkClick, true)
   view.dom.addEventListener('click', onImageClick, true)
   view.dom.addEventListener('click', onMermaidClick, true)
+  view.dom.addEventListener('mousedown', onMapInput, true)
+  view.dom.addEventListener('keydown', onMapInput, true)
   view.dom.addEventListener('click', onCaptionButton)
   view.dom.addEventListener('click', onCopyButton, true)
   view.dom.addEventListener('copy', onCopy, true)
@@ -332,6 +337,8 @@ export function mountEditorContentBindings({
   cleanups.push(() => view.dom.removeEventListener('click', onLinkClick, true))
   cleanups.push(() => view.dom.removeEventListener('click', onImageClick, true))
   cleanups.push(() => view.dom.removeEventListener('click', onMermaidClick, true))
+  cleanups.push(() => view.dom.removeEventListener('mousedown', onMapInput, true))
+  cleanups.push(() => view.dom.removeEventListener('keydown', onMapInput, true))
   cleanups.push(() => view.dom.removeEventListener('click', onCaptionButton))
   cleanups.push(() => view.dom.removeEventListener('click', onCopyButton, true))
   cleanups.push(() => view.dom.removeEventListener('copy', onCopy, true))

@@ -163,7 +163,7 @@ export function clearSourceFindHighlight(textarea) {
 // Multiline is inherent: plain queries may contain \n and regexes compile with
 // the `m` flag so ^/$ anchor per line. Empty matches are always skipped.
 const WORD_CHAR = /[\p{L}\p{N}_]/u
-const MAX_FIND_MATCHES = 50000
+export const MAX_FIND_MATCHES = 50000
 
 const isWordCharAt = (text, index) => {
   const ch = text[index]
@@ -256,14 +256,18 @@ function textNodeIntervalInRange(node, range) {
   return [Math.min(from, to), Math.max(from, to)]
 }
 
-export function buildTextIndex(root, clampRange) {
+function* textNodes(root) {
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  let node
+  while ((node = walker.nextNode())) yield node
+}
+
+export function buildTextIndex(root, clampRange, nodes = textNodes(root)) {
   const spans = []
   let text = ''
   let lastBlock
   let started = false
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
-  let node
-  while ((node = walker.nextNode())) {
+  for (const node of nodes) {
     let from = 0
     let to = node.nodeValue ? node.nodeValue.length : 0
     if (to <= from) continue
@@ -298,12 +302,14 @@ function locatePoint(spans, idx) {
 // plus each match's source text as it appeared in the concatenated scan (regex
 // replacement templates must replay against text that keeps block separators).
 export function findRangesInEl(root, query, opts = {}, clampRange = null) {
+  const matcher = compileFindMatcher(query, opts)
+  if (!root || matcher.error) return { ranges: [], matchTexts: [] }
+  return findRangesInIndex(buildTextIndex(root, clampRange), matcher)
+}
+
+export function findRangesInIndex({ text, spans }, matcher) {
   const ranges = []
   const matchTexts = []
-  if (!root || !query) return { ranges, matchTexts }
-  const matcher = compileFindMatcher(query, opts)
-  if (matcher.error) return { ranges, matchTexts }
-  const { text, spans } = buildTextIndex(root, clampRange)
   for (const { start, end } of matcher.findIn(text)) {
     if (end <= start) continue
     const s = locatePoint(spans, start)
